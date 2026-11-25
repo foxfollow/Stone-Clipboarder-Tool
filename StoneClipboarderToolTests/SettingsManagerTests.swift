@@ -39,6 +39,40 @@ final class SettingsManagerTests: XCTestCase {
         XCTAssertEqual(SettingsManager(defaults: defaults).clipboardCaptureMode, .bothAsOne)
     }
 
+    func testFormattingDefaults() {
+        let settings = SettingsManager(defaults: defaults)
+        XCTAssertTrue(settings.keepTextFormatting, "formatting is kept on a fresh install")
+        XCTAssertFalse(settings.separateFormattingVariants)
+        XCTAssertFalse(settings.quickPickerReturnPastesPlain)
+    }
+
+    func testFormattingSettingsArePersisted() {
+        let settings = SettingsManager(defaults: defaults)
+        settings.keepTextFormatting = false
+        settings.separateFormattingVariants = true
+        settings.quickPickerReturnPastesPlain = true
+
+        XCTAssertEqual(defaults.object(forKey: "keepTextFormatting") as? Bool, false)
+        let reloaded = SettingsManager(defaults: defaults)
+        XCTAssertFalse(reloaded.keepTextFormatting)
+        XCTAssertTrue(reloaded.separateFormattingVariants)
+        XCTAssertTrue(reloaded.quickPickerReturnPastesPlain)
+    }
+
+    func testQuickPickerReturnAndShiftReturnPasteOppositeWays() {
+        let settings = SettingsManager(defaults: defaults)
+        XCTAssertTrue(settings.quickPickerPastesFormatting(shift: false), "⏎ keeps the formatting")
+        XCTAssertFalse(settings.quickPickerPastesFormatting(shift: true), "⇧⏎ pastes plain text")
+
+        settings.quickPickerReturnPastesPlain = true
+        XCTAssertFalse(settings.quickPickerPastesFormatting(shift: false))
+        XCTAssertTrue(settings.quickPickerPastesFormatting(shift: true))
+
+        settings.keepTextFormatting = false
+        XCTAssertFalse(settings.quickPickerPastesFormatting(shift: false), "off: always plain")
+        XCTAssertFalse(settings.quickPickerPastesFormatting(shift: true))
+    }
+
     func testUnknownStoredEnumFallsBackToDefault() {
         defaults.set("gone", forKey: "quickLookMode")
         XCTAssertEqual(SettingsManager(defaults: defaults).quickLookMode, .native)

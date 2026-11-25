@@ -82,6 +82,18 @@ final class CBItem {
     // Thumbnail for memory-efficient UI display
     @Attribute(.externalStorage) var thumbnailData: Data?
 
+    // Formatting (Keep text formatting). Added in 1.12.0; optional or
+    // defaulted, so existing stores migrate without a version bump.
+    /// The RTF and HTML the source app put next to the text; see `RichText`.
+    @Attribute(.externalStorage) var rtfData: Data?
+    @Attribute(.externalStorage) var htmlData: Data?
+    /// Inline: rows show the badge and paste paths skip the external
+    /// columns of plain items.
+    var hasFormatting: Bool = false
+    /// `RichText.formattingHash`; nil for plain text. Inline, so dedup can
+    /// tell formatting apart without loading the data.
+    var formattingHash: String?
+
     init(
         timestamp: Date,
         content: String? = nil,
@@ -141,6 +153,25 @@ final class CBItem {
             let imagePart = imageSize ?? calculateImageSize()
             return "\(textPart)\n[Image - \(imagePart)]"
         }
+    }
+
+    // MARK: - Formatting
+
+    /// The stored formatting of a text-like item; nil for plain text. Loads
+    /// external storage: check `hasFormatting` first where that matters.
+    var richText: RichText? {
+        guard hasFormatting else { return nil }
+        return RichText(rtf: rtfData, html: htmlData)
+    }
+
+    /// Stores `rich` as the item's formatting, or clears it (nil, or an
+    /// item that holds no text).
+    func setRichText(_ rich: RichText?) {
+        let rich = (itemType == .text || itemType == .combined) ? rich : nil
+        rtfData = rich?.rtf
+        htmlData = rich?.html
+        hasFormatting = rich != nil
+        formattingHash = rich?.formattingHash
     }
 
     /// The user's title, trimmed; nil when there is none.
@@ -550,23 +581,39 @@ final class CBItem {
         let preview: String?
         /// Matches `imageSize` of an item with the same image.
         let imageSize: String?
+        /// Whether formatting counts. Pins, Passwords and their cleanup
+        /// match any formatting; captures match it exactly only when each
+        /// formatting is kept as its own item.
+        let formatting: FormattingMatch
 
         init(
             type: CBItemType, content: String? = nil, imageData: Data? = nil,
-            fileData: Data? = nil, fileName: String? = nil
+            fileData: Data? = nil, fileName: String? = nil, formatting: FormattingMatch = .any
         ) {
             self.type = type
             self.content = content
             self.imageData = imageData
             self.fileData = fileData
             self.fileName = fileName
+            self.formatting = formatting
             self.preview = content.map(CBItem.preview(of:))
             self.imageSize = imageData.flatMap(CBItem.imageSizeDescription(for:))
         }
     }
 
+    enum FormattingMatch: Equatable {
+        /// The text alone decides.
+        case any
+        /// Also the same `formattingHash` (nil = plain text only).
+        case exact(String?)
+    }
+
     func hasSameContent(as key: ContentKey) -> Bool {
         guard itemType == key.type else { return false }
+        if case .exact(let hash) = key.formatting, itemType == .text || itemType == .combined,
+           formattingHash != hash {
+            return false
+        }
 
         switch itemType {
         case .text:

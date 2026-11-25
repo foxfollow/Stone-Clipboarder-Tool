@@ -30,13 +30,15 @@ enum VaultFingerprint {
     static func of(_ capture: ClipboardContent, key: SymmetricKey) -> String {
         let data: Data
         switch capture {
-        case .text(let text):
+        // Formatting doesn't count: a saved password copied from a styled
+        // page is still that password.
+        case .text(let text, _):
             data = canonical(type: .text, content: text)
         case .image(let image):
             data = canonical(type: .image, imageData: image)
         case .file(let url, _, let file):
             data = canonical(type: .file, fileData: file, fileName: url.lastPathComponent)
-        case .combined(let text, let image):
+        case .combined(let text, let image, _):
             data = canonical(type: .combined, content: text, imageData: image)
         }
         return hmac(data, key: key)

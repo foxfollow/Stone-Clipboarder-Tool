@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 final class ClipboardManager: ObservableObject {
     private var timer: Timer?
     private var lastChangeCount: Int = 0
-    private let pasteboard = NSPasteboard.general
+    private let pasteboard: NSPasteboard
 
     /// A new capture and, when "Remember the source app" is on, the app in
     /// front at the time.
@@ -29,7 +29,10 @@ final class ClipboardManager: ObservableObject {
     @Published var pauseEndDate: Date?
     private var pauseTimer: Timer?
 
-    init() {
+    /// Tests pass a pasteboard of their own (`NSPasteboard(name:)`), never
+    /// the general one.
+    init(pasteboard: NSPasteboard = .general) {
+        self.pasteboard = pasteboard
         lastChangeCount = pasteboard.changeCount
     }
 
@@ -110,7 +113,8 @@ final class ClipboardManager: ObservableObject {
     nonisolated static let maxFileSize = 100 * 1024 * 1024
 
     /// Runs every 0.5 s: must stay cheap until changeCount differs.
-    private func checkClipboard() {
+    /// Internal for tests.
+    func checkClipboard() {
         guard pasteboard.changeCount != lastChangeCount else { return }
 
         lastChangeCount = pasteboard.changeCount
@@ -137,24 +141,41 @@ final class ClipboardManager: ObservableObject {
         }
 
         // Read the text once; only probe for an image (no decoding) here.
-        let text = pasteboard.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 }
+        // The formatting is read only when it's kept.
+        let rich = (settingsManager?.keepTextFormatting ?? true) ? RichText.read(from: pasteboard) : nil
+        let text = Self.capturedText(
+            string: pasteboard.string(forType: .string), rtf: rich?.rtf ?? rtfWithoutPlainText())
         let hasImage = NSImage.canInit(with: pasteboard)
         let captureMode = settingsManager?.clipboardCaptureMode ?? .textOnly
 
         for kind in Self.captureKinds(for: captureMode, hasText: text != nil, hasImage: hasImage) {
             switch kind {
             case .text:
-                if let text { onClipboardChange?(.text(text), source) }
+                if let text { onClipboardChange?(.text(text, rich), source) }
             case .image:
                 if let data = pasteboardImageData() { onClipboardChange?(.image(data), source) }
             case .combined:
                 if let text, let data = pasteboardImageData() {
-                    onClipboardChange?(.combined(text, data), source)
+                    onClipboardChange?(.combined(text, data, rich), source)
                 } else if let text {
-                    onClipboardChange?(.text(text), source)
+                    onClipboardChange?(.text(text, rich), source)
                 }
             }
         }
+    }
+
+    /// The text of a copy: its plain text, or, when an app offers only RTF,
+    /// the text of the RTF. nil when empty.
+    nonisolated static func capturedText(string: String?, rtf: Data?) -> String? {
+        if let string, !string.isEmpty { return string }
+        return rtf.flatMap(RichText.plainText(fromRTF:))
+    }
+
+    /// RTF read for its text alone (formatting off) when there is no plain
+    /// text, so such a copy isn't missed.
+    private func rtfWithoutPlainText() -> Data? {
+        guard pasteboard.availableType(from: [.string]) == nil else { return nil }
+        return pasteboard.data(forType: .rtf)
     }
 
     /// Image bytes as the source app provided them: PNG, else TIFF, else
@@ -195,9 +216,10 @@ final class ClipboardManager: ObservableObject {
         onClipboardChange?(content, source)
     }
 
-    func copyToClipboard(_ text: String) {
+    /// Puts text on the pasteboard, with its formatting when given.
+    func copyToClipboard(_ text: String, rich: RichText? = nil) {
         pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        pasteboard.writeObjects([RichText.pasteboardItem(text: text, rich: rich)])
         lastChangeCount = pasteboard.changeCount
         pasteboardChangedAfterSecret()
     }
@@ -321,14 +343,17 @@ final class ClipboardManager: ObservableObject {
         }
     }
     
-    /// Puts the item on the pasteboard. Returns false when it has nothing to
-    /// copy (missing content or undecodable image data).
+    /// Puts the item on the pasteboard, text with its formatting when
+    /// `formatted` (the formatting's external storage isn't read otherwise).
+    /// Returns false when it has nothing to copy (missing content or
+    /// undecodable image data).
     @discardableResult
-    func copyItemToClipboard(_ item: CBItem) -> Bool {
+    func copyItemToClipboard(_ item: CBItem, formatted: Bool) -> Bool {
+        let rich = formatted ? item.richText : nil
         switch item.itemType {
         case .text:
             guard let content = item.content, !content.isEmpty else { return false }
-            copyToClipboard(content)
+            copyToClipboard(content, rich: rich)
             return true
         case .image:
             guard let image = item.image else { return false }
@@ -341,7 +366,7 @@ final class ClipboardManager: ObservableObject {
             // Copy both text and image to clipboard
             var objects: [NSPasteboardWriting] = []
             if let content = item.content, !content.isEmpty {
-                objects.append(content as NSPasteboardWriting)
+                objects.append(RichText.pasteboardItem(text: content, rich: rich))
             }
             if let image = item.image {
                 objects.append(image)

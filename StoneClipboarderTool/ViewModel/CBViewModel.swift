@@ -330,25 +330,49 @@ class CBViewModel: ObservableObject {
             return
         }
         switch clipboardContent {
-        case .text(let content):
-            addOrUpdateTextItem(content: content, source: source)
+        case .text(let content, let rich):
+            addOrUpdateTextItem(content: content, rich: rich, source: source)
         case .image(let imageData):
             addOrUpdateImageItem(imageData: imageData, source: source)
         case .file(let url, let uti, let data):
             addOrUpdateFileItem(url: url, uti: uti, data: data, source: source)
-        case .combined(let content, let imageData):
-            addOrUpdateCombinedItem(content: content, imageData: imageData, source: source)
+        case .combined(let content, let imageData, let rich):
+            addOrUpdateCombinedItem(content: content, imageData: imageData, rich: rich, source: source)
         }
     }
 
     func addTextItem(content: String, source: CaptureSource? = nil) {
-        addOrUpdateTextItem(content: content, source: source)
+        addOrUpdateTextItem(content: content, rich: nil, source: source)
     }
 
-    private func addOrUpdateTextItem(content: String, source: CaptureSource?) {
-        let key = CBItem.ContentKey(type: .text, content: content)
-        insertOrBump(key, source: source, errorMessage: "Failed to save text item") {
-            CBItem(timestamp: Date(), content: content, itemType: .text)
+    /// How a text capture is matched against the history: by its text
+    /// alone, or also by its formatting when each formatting is kept as
+    /// its own item.
+    private func formattingMatch(for rich: RichText?) -> CBItem.FormattingMatch {
+        guard settingsManager?.keepTextFormatting ?? true,
+              settingsManager?.separateFormattingVariants ?? false
+        else { return .any }
+        return .exact(rich?.formattingHash)
+    }
+
+    /// The latest copy's formatting replaces the stored one, a plain copy
+    /// included. With formatting off nothing was read, so nothing changes.
+    private func updateFormatting(of item: CBItem, to rich: RichText?) {
+        guard settingsManager?.keepTextFormatting ?? true else { return }
+        // Compared by the inline hash: the stored data isn't loaded.
+        guard item.formattingHash != rich?.formattingHash else { return }
+        item.setRichText(rich)
+    }
+
+    private func addOrUpdateTextItem(content: String, rich: RichText?, source: CaptureSource?) {
+        let key = CBItem.ContentKey(type: .text, content: content, formatting: formattingMatch(for: rich))
+        insertOrBump(
+            key, source: source, errorMessage: "Failed to save text item",
+            update: { self.updateFormatting(of: $0, to: rich) }
+        ) {
+            let item = CBItem(timestamp: Date(), content: content, itemType: .text)
+            item.setRichText(rich)
+            return item
         }
     }
 
@@ -359,10 +383,16 @@ class CBViewModel: ObservableObject {
         }
     }
 
-    private func addOrUpdateCombinedItem(content: String, imageData: Data, source: CaptureSource?) {
-        let key = CBItem.ContentKey(type: .combined, content: content, imageData: imageData)
-        insertOrBump(key, source: source, errorMessage: "Failed to save combined item") {
-            CBItem(timestamp: Date(), content: content, imageData: imageData, itemType: .combined)
+    private func addOrUpdateCombinedItem(content: String, imageData: Data, rich: RichText?, source: CaptureSource?) {
+        let key = CBItem.ContentKey(
+            type: .combined, content: content, imageData: imageData, formatting: formattingMatch(for: rich))
+        insertOrBump(
+            key, source: source, errorMessage: "Failed to save combined item",
+            update: { self.updateFormatting(of: $0, to: rich) }
+        ) {
+            let item = CBItem(timestamp: Date(), content: content, imageData: imageData, itemType: .combined)
+            item.setRichText(rich)
+            return item
         }
     }
 
@@ -377,15 +407,18 @@ class CBViewModel: ObservableObject {
     /// Moves an existing identical item to the top, or inserts a new one.
     /// `makeItem` runs only for new content: building a CBItem decodes the
     /// image and renders its thumbnail. A new item is classified right away;
-    /// either way the item remembers the latest source app.
+    /// either way the item remembers the latest source app. `update` brings
+    /// an existing item up to date with the capture (its formatting).
     private func insertOrBump(
-        _ key: CBItem.ContentKey, source: CaptureSource?, errorMessage: String, makeItem: () -> CBItem
+        _ key: CBItem.ContentKey, source: CaptureSource?, errorMessage: String,
+        update: (CBItem) -> Void = { _ in }, makeItem: () -> CBItem
     ) {
         guard let modelContext = _modelContext else { return }
 
         let item: CBItem
         if let existing = existingItem(matching: key) {
             existing.timestamp = Date()
+            update(existing)
             item = existing
         } else {
             item = makeItem()
@@ -466,10 +499,12 @@ class CBViewModel: ObservableObject {
     }
 
     /// Puts the item on the pasteboard and moves it to the top of the history.
-    /// Returns false when the item had nothing to copy.
+    /// Text keeps its formatting when `formatted`, by default when Keep text
+    /// formatting is on. Returns false when the item had nothing to copy.
     @discardableResult
-    func copyAndUpdateItem(_ item: CBItem) -> Bool {
-        guard clipboardManager.copyItemToClipboard(item) else { return false }
+    func copyAndUpdateItem(_ item: CBItem, formatted: Bool? = nil) -> Bool {
+        let formatted = formatted ?? (settingsManager?.keepTextFormatting ?? true)
+        guard clipboardManager.copyItemToClipboard(item, formatted: formatted) else { return false }
 
         markItemAccessed(item)
         guard let modelContext = _modelContext else { return true }
@@ -513,6 +548,8 @@ class CBViewModel: ObservableObject {
     func updateItemContent(_ item: CBItem, newContent: String) {
         guard let modelContext = _modelContext else { return }
 
+        // The formatting was the old text's: an edit leaves plain text.
+        if item.content != newContent { item.setRichText(nil) }
         item.content = newContent
         item.contentPreview = newContent.prefix(100).description
         item.timestamp = Date()

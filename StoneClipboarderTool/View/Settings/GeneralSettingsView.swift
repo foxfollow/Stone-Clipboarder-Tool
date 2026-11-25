@@ -95,6 +95,26 @@ private struct ClipboardBehaviorSection: View {
             }
             .help("Choose how to capture clipboard content. Files are always captured regardless of this setting.")
             .settingsAnchor("general.captureMode")
+
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Keep text formatting", isOn: $settingsManager.keepTextFormatting)
+                Text(settingsManager.keepTextFormatting
+                     ? "Bold, fonts, colors and links are saved with copied text and pasted back. Apps that take only plain text still get plain text."
+                     : "Text is saved and pasted as plain text.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .help("Save the rich text (RTF and HTML) of copies and paste it back. Off: every paste is plain text.")
+            .settingsAnchor("general.keepFormatting")
+
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Keep each formatting as its own item", isOn: $settingsManager.separateFormattingVariants)
+                Text("The same text copied with other formatting is added as a new item instead of updating the existing one.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .disabled(!settingsManager.keepTextFormatting)
+            .settingsAnchor("general.formattingVariants")
         }
     }
 }
