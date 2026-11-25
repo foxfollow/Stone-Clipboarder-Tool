@@ -106,6 +106,7 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 | SettingsSearchIndex | Every setting the Settings search finds (page, heading, keywords, the `.settingsAnchor` id of its row), plus each hotkey action and category; `search` ranks title matches first |
 | ExternalOpener | Temp file + open in Preview / TextEdit / the default app |
 | MainWindow | Find and bring forward the "Clipboard History" window |
+| NSColorPanel+Open | `isOpen` / `closeIfOpen()` for the shared Colors panel without creating it |
 | PasteSimulator | ⌘V after a delay, or the Accessibility alert |
 | PasteboardFileStore | Temp files behind file items on the pasteboard |
 | TextRecognizer | Vision OCR |
@@ -135,7 +136,10 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 
 QuickPickerWindowManager also observes `NSApplication.willResignActiveNotification`
 to close the picker when another app takes over, except while the Touch ID
-prompt is up (`VaultManager.isAuthenticating`).
+prompt is up (`VaultManager.isAuthenticating`) or the Colors panel of the
+Passwords editor's color well is open (`keepsPickerOpen`). It observes
+`NSWindow.willCloseNotification` to take key back when that panel closes,
+and closes the panel when the picker or the editor closes.
 
 ### Persistent state
 
@@ -182,8 +186,8 @@ app's container for sandboxed Debug builds).
 | --- | --- | --- |
 | ⌘Q down / up (local) | AppDelegate | app lifetime / while ⌘Q is held |
 | Esc cancels type-out (global + local) | TypePaster | while typing |
-| Click outside, Esc (global); key re-routing (local) | QuickPickerWindowManager | while the picker is open |
-| ⌘ / ⌃ held alone (flagsChanged: number hints), Tab, ⇧Tab (Tab only refocuses the search while it lost focus), ⌘1…⌘9 (tabs), ⌃1…⌃9 (paste that row; ⌃9 = last on Favs and Passwords), ⌥P, ⌥⏎, ⌥E, ⌥L, ⌥R and ⌃⌥⌫ (unlocked Passwords tab; ⌥ letters pass through while its password is typed), ⌥←/⌥→ and ⌥⇧←/⌥⇧→ (category chips, only while there are chips); in the ⌥E editors ⏎, Esc, ⌥F, ⌥K, ⌥R, ⌥↑/⌥↓, ⌃⌥⌫ (local) | QuickPickerView `TabKeyInterceptor` | while the picker is open |
+| Click outside, Esc (global; both ignored while `keepsPickerOpen`); key re-routing (local) | QuickPickerWindowManager | while the picker is open |
+| ⌘ / ⌃ held alone (flagsChanged: number hints), Tab, ⇧Tab (Tab only refocuses the search while it lost focus), ⌘1…⌘9 (tabs), ⌃1…⌃9 (paste that row; ⌃9 = last on Favs and Passwords), ⌥P, ⌥⏎, ⌥E, ⌥L, ⌥R and ⌃⌥⌫ (unlocked Passwords tab; ⌥ letters pass through while its password is typed), ⌥←/⌥→ and ⌥⇧←/⌥⇧→ (category chips, only while there are chips); in the ⌥E editors ⏎, Esc, ⌥F, ⌥K, ⌥R, ⌥↑/⌥↓, ⌃⌥⌫ (local; keys typed in the Colors panel pass through) | QuickPickerView `TabKeyInterceptor` | while the picker is open |
 | Screen lock, screen saver (distributed); sleep, display sleep, session switch (workspace) | VaultManager | app lifetime |
 | ⌘ held over click-through pins (global + local) | PinWindowController | while click-through is on |
 | ⌘C / ⌘W in a pin (local; ⌘C copies a text selection first, else the whole pin) | PinContentView `CommandKeyHandler` | while the pin is in a window |

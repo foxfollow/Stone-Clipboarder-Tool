@@ -177,6 +177,13 @@ all pins.
 - [ ] ⌥E on an entry: the icon button opens SF Symbols / emoji, the color
       well changes the color, Default goes back; the row shows it after ⏎
       and after a relaunch. Entries from before keep the type's icon.
+- [ ] The color well opens the Colors panel and the picker stays open:
+      drag in the wheel, use the eyedropper on another app, type a hex
+      value and ⏎ (the editor doesn't save), Esc in the panel (closes only
+      the panel). Closing the panel gives the editor its keys back; ⏎
+      saves the color. Closing the editor or the picker closes the panel.
+      A click in another app with the panel closed still closes the
+      picker.
 - [ ] ⌥E on an entry: rename, ⌥↑/⌥↓ reorder, ⌃⌥⌫ (or ⌃⌥⌦; also straight from the list) asks, ⏎ deletes, Esc keeps it; pressing it twice only asks again, ⌥⌫ deletes a word of the title. ⌥L locks.
 - [ ] Locking the screen (⌃⌘Q), sleep and the screen saver lock the tab.
       Reopening the picker within the relock time (default 1 h after the

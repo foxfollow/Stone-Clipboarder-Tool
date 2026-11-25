@@ -614,7 +614,11 @@ struct QuickPickerView: View {
         }
         .onChange(of: isSearchFocused) { _, _ in scheduleInputLostCheck() }
         .onChange(of: itemEditor == nil) { _, _ in scheduleInputLostCheck() }
-        .onChange(of: vaultEditor == nil) { _, _ in scheduleInputLostCheck() }
+        .onChange(of: vaultEditor == nil) { _, closed in
+            scheduleInputLostCheck()
+            // The editor's color well is gone; so is the panel it opened.
+            if closed { NSColorPanel.closeIfOpen() }
+        }
         .clipped()
         .onAppear {
             // The picker opens on the first tab of the user's order (or the
@@ -2297,6 +2301,13 @@ final class TabKeyInterceptor: ObservableObject {
             DispatchQueue.main.async { [weak self] in
                 self?.onModifiersChanged?(flags)
             }
+            return event
+        }
+
+        // The monitor sees the whole app. Keys typed in the Colors panel
+        // (the Passwords editor's color well) are the panel's: Esc closes
+        // it, ⏎ confirms a hex value, ⌘1… stay out of the tabs.
+        if event.window is NSColorPanel {
             return event
         }
 
