@@ -76,7 +76,13 @@ enum SyntheticKeyboard {
         }
     }
 
-    /// ⌘V as a hand types it: ⌘ down, V down and up, ⌘ up.
+    /// How long ⌘ is down before V. A remote desktop must see it, but
+    /// while it is down the user's own keystrokes would be ⌘ shortcuts, so
+    /// it is shorter than a type-out modifier.
+    static let commandSettleMicroseconds: UInt32 = 12_000
+
+    /// ⌘V as a hand types it: ⌘ down, V down and up, ⌘ up. ⌘ is held
+    /// about 27 ms in all (it was 60).
     static func postCommandV() {
         waitForModifierRelease(timeoutMicroseconds: 500_000)
         guard let source = CGEventSource(stateID: .hidSystemState) else { return }
@@ -84,9 +90,11 @@ enum SyntheticKeyboard {
         let command = CGKeyCode(kVK_Command)
 
         postModifier(keyCode: command, down: true, flags: .maskCommand, source: source, location: location)
-        usleep(modifierSettleMicroseconds)
+        usleep(commandSettleMicroseconds)
         postKey(keyCode: CGKeyCode(kVK_ANSI_V), flags: .maskCommand, source: source, location: location)
-        usleep(modifierSettleMicroseconds)
+        // A short cushion for clients that sample modifiers when they
+        // dequeue the key; events stay in order either way.
+        usleep(5_000)
         postModifier(keyCode: command, down: false, flags: [], source: source, location: location)
     }
 }
