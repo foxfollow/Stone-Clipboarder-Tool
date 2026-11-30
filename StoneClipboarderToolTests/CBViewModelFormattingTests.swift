@@ -167,6 +167,17 @@ final class CBViewModelFormattingTests: XCTestCase {
         XCTAssertNil(item.htmlData)
     }
 
+    func testExtractedTextLeavesTheFormattingAlone() async throws {
+        let bold = RichTextFixture.rich("Invoice 42", bold: true)
+        await capture(.text("Invoice 42", bold))
+
+        viewModel.addTextItem(content: "Invoice 42")  // OCR's "Extract Text"
+
+        let items = try allItems()
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items.first?.richText, bold, "not a copy: nothing to replace the formatting with")
+    }
+
     func testOnlyTextHoldsFormatting() throws {
         let image = CBItem(timestamp: Date(), imageData: try Self.png(), itemType: .image)
         image.setRichText(RichTextFixture.rich("x"))

@@ -341,8 +341,10 @@ class CBViewModel: ObservableObject {
         }
     }
 
+    /// Text the app makes itself (OCR's "Extract Text"): not a copy, so an
+    /// existing item with the same text keeps its formatting.
     func addTextItem(content: String, source: CaptureSource? = nil) {
-        addOrUpdateTextItem(content: content, rich: nil, source: source)
+        addOrUpdateTextItem(content: content, rich: nil, source: source, isCopy: false)
     }
 
     /// How a text capture is matched against the history: by its text
@@ -364,11 +366,14 @@ class CBViewModel: ObservableObject {
         item.setRichText(rich)
     }
 
-    private func addOrUpdateTextItem(content: String, rich: RichText?, source: CaptureSource?) {
-        let key = CBItem.ContentKey(type: .text, content: content, formatting: formattingMatch(for: rich))
+    /// `isCopy`: a capture, whose formatting (or lack of it) replaces the
+    /// stored one; false for text the app made, which leaves it alone.
+    private func addOrUpdateTextItem(content: String, rich: RichText?, source: CaptureSource?, isCopy: Bool = true) {
+        let key = CBItem.ContentKey(
+            type: .text, content: content, formatting: isCopy ? formattingMatch(for: rich) : .any)
         insertOrBump(
             key, source: source, errorMessage: "Failed to save text item",
-            update: { self.updateFormatting(of: $0, to: rich) }
+            update: { if isCopy { self.updateFormatting(of: $0, to: rich) } }
         ) {
             let item = CBItem(timestamp: Date(), content: content, itemType: .text)
             item.setRichText(rich)
