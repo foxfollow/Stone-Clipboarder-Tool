@@ -672,6 +672,11 @@ struct QuickPickerView: View {
             tabInterceptor.onOptionReturn = {
                 performOptionReturn()
             }
+            // ⇧⏎ likewise: the field editor submits it as a plain ⏎, and
+            // onSubmit can't tell the paste to go the other way.
+            tabInterceptor.onShiftReturn = {
+                performAction(shift: true)
+            }
             tabInterceptor.onOptionArrow = { step, extending in
                 moveChipSelection(by: step, extending: extending)
             }
@@ -2224,6 +2229,8 @@ final class TabKeyInterceptor: ObservableObject {
     // ⌥⏎ OCR paste. The search field's editor would otherwise turn it into a
     // submit (plain paste) before SwiftUI's .onKeyPress sees it.
     var onOptionReturn: (() -> Void)?
+    /// ⇧⏎ alone: paste the other way (plain / formatted).
+    var onShiftReturn: (() -> Void)?
     // ⌥E opens the item editor. By key code: ⌥E is a dead key (´) on the US
     // layout and would start a composed character in the search field.
     var onOptionE: (() -> Void)?
@@ -2304,6 +2311,7 @@ final class TabKeyInterceptor: ObservableObject {
         onShiftTab = nil
         onOptionP = nil
         onOptionReturn = nil
+        onShiftReturn = nil
         onOptionE = nil
         onOptionArrow = nil
         hasChips = nil
@@ -2433,6 +2441,15 @@ final class TabKeyInterceptor: ObservableObject {
                 self?.onOptionReturn?()
             }
             return nil  // swallow so the field editor doesn't submit or insert a newline
+        }
+
+        // ⇧⏎ (Shift alone; ⌘⇧⏎ type-out stays with .onKeyPress).
+        if Self.returnKeyCodes.contains(event.keyCode),
+           flags.intersection([.shift, .option, .control, .command]) == .shift {
+            DispatchQueue.main.async { [weak self] in
+                self?.onShiftReturn?()
+            }
+            return nil  // swallow so the field editor doesn't submit it as ⏎
         }
 
         guard event.keyCode == Self.tabKeyCode else { return event }

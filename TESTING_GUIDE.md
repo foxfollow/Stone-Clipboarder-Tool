@@ -32,7 +32,8 @@ hand with this list.
       bold / italic / colored text from TextEdit, Pages, Notes, Safari and
       Chrome. The row shows the "textformat" badge; ⏎ in the Quick Picker
       pastes it formatted into TextEdit (rich), Pages, Notes, Mail and a
-      web editor, and as plain text into Terminal. ⇧⏎ pastes plain text;
+      web editor, and as plain text into Terminal. ⇧⏎ pastes plain text
+      (also with the cursor in the search field);
       "Return pastes plain text" (Settings → Quick Picker) swaps them.
       Hotkeys and the menu bar paste formatted. Switched off: no badge,
       every paste is plain.
