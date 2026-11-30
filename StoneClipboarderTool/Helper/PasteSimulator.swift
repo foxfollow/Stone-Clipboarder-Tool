@@ -26,13 +26,27 @@ enum PasteSimulator {
         return true
     }
 
-    /// Posts ⌘V after `delay`, or shows the Accessibility alert. ⌘ goes
-    /// down as its own key (SyntheticKeyboard), so a remote desktop pastes
-    /// instead of typing "v". Runs off the main thread: it waits for the
-    /// shortcut's modifiers to be released and holds each key briefly.
+    /// One paste at a time: a ⌘V waits for the shortcut's modifiers to be
+    /// released, and the next item must not reach the pasteboard before the
+    /// previous ⌘V was posted (it would be pasted twice, the earlier never).
+    nonisolated private static let queue = DispatchQueue(label: "PasteSimulator", qos: .userInitiated)
+
+    /// Posts ⌘V after `delay`, or shows the Accessibility alert. For an item
+    /// already on the pasteboard.
     static func paste(after delay: TimeInterval = defaultDelay) {
+        paste(after: delay) { true }
+    }
+
+    /// In turn with every other paste: waits `delay`, runs `write` on the
+    /// main actor to put the item on the pasteboard, then posts ⌘V (⌘ as its
+    /// own key, so a remote desktop pastes instead of typing "v"). Nothing
+    /// is posted when `write` returns false.
+    static func paste(after delay: TimeInterval = defaultDelay, writing write: @escaping @MainActor () -> Bool) {
         guard ensureAccessibility() else { return }
-        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + delay) {
+        queue.async {
+            usleep(UInt32(max(0, delay) * 1_000_000))
+            let wrote = DispatchQueue.main.sync { MainActor.assumeIsolated { write() } }
+            guard wrote else { return }
             SyntheticKeyboard.postCommandV()
         }
     }

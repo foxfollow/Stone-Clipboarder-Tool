@@ -378,9 +378,12 @@ class HotkeyManager: ObservableObject {
         // Through the view model → ClipboardManager, which records the new
         // pasteboard change count so the monitor doesn't capture our own write
         // (an image written here used to come back as a duplicate item). It
-        // also moves the item to the top of the history.
-        guard let cbViewModel, cbViewModel.copyAndUpdateItem(item) else { return }
-        PasteSimulator.paste()
+        // also moves the item to the top of the history. Written in turn
+        // with other pastes: ⌃⌥1 then ⌃⌥2 with ⌃⌥ still held pastes both.
+        PasteSimulator.paste { [weak cbViewModel] in
+            guard item.isAlive, let cbViewModel else { return false }
+            return cbViewModel.copyAndUpdateItem(item)
+        }
     }
 
     // MARK: - Helper Methods

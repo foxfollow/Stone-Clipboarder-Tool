@@ -1572,27 +1572,20 @@ struct QuickPickerView: View {
             onClose()
             // One Accessibility alert up front rather than one per item.
             guard PasteSimulator.ensureAccessibility() else { return }
-            // Let focus return to the previously-active window first, then
-            // start the sequential paste chain.
-            DispatchQueue.main.asyncAfter(deadline: .now() + PasteSimulator.defaultDelay) {
-                pasteSequentially(items, at: 0, formatted: formatted)
-            }
+            pasteSequentially(items, formatted: formatted)
         }
     }
 
-    // Per-step timing matches the single-item path (~0.05s between copy and
-    // ⌘V) plus a 0.25s gap between items so the receiving app finishes
-    // handling one paste before the next clipboard write.
-    private func pasteSequentially(_ items: [CBItem], at index: Int, formatted: Bool) {
-        guard index < items.count else { return }
-        let item = items[index]
-        viewModel.copyAndUpdateItem(item, formatted: formatted)
-        PasteSimulator.paste(after: 0.05)
-
-        let next = index + 1
-        guard next < items.count else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            pasteSequentially(items, at: next, formatted: formatted)
+    /// Queues one paste per item. Each item is written only after the
+    /// previous ⌘V was posted (which waits for ⇧ of ⇧⏎ to be let go), then
+    /// 0.3 s later, so the receiving app has read the pasteboard before it
+    /// changes. The first waits for focus to return to that app.
+    private func pasteSequentially(_ items: [CBItem], formatted: Bool) {
+        let viewModel = viewModel
+        for (index, item) in items.enumerated() {
+            PasteSimulator.paste(after: index == 0 ? PasteSimulator.defaultDelay : 0.3) {
+                item.isAlive && viewModel.copyAndUpdateItem(item, formatted: formatted)
+            }
         }
     }
 
