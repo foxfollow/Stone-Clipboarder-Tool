@@ -21,14 +21,19 @@ import CryptoKit
 struct RichText: Sendable, Equatable {
     let rtf: Data?
     let html: Data?
+    /// Tells formatting apart when "Keep each formatting as its own item"
+    /// is on; see `hash(rtf:html:)`. Computed once, or handed in by an item
+    /// that stored it.
+    let formattingHash: String
 
     /// nil when neither flavor has bytes.
-    init?(rtf: Data?, html: Data?) {
+    init?(rtf: Data?, html: Data?, formattingHash: String? = nil) {
         let rtf = rtf.flatMap { $0.isEmpty ? nil : $0 }
         let html = html.flatMap { $0.isEmpty ? nil : $0 }
         guard rtf != nil || html != nil else { return nil }
         self.rtf = rtf
         self.html = html
+        self.formattingHash = formattingHash ?? Self.hash(rtf: rtf, html: html)
     }
 
     /// A flavor above this is skipped (a web page's HTML can inline its
@@ -116,11 +121,70 @@ struct RichText: Sendable, Equatable {
 
     // MARK: - Identity
 
-    /// Tells formatting apart when "Keep each formatting as its own item"
-    /// is on: a SHA-256 of the RTF bytes, or of the HTML when there is no
-    /// RTF. The same app writes the same bytes for the same formatting.
-    var formattingHash: String {
-        let bytes = rtf ?? html ?? Data()
+    /// SHA-256 of the RTF without the bookkeeping that changes from copy to
+    /// copy of the same formatting, or of the HTML when there is no RTF.
+    static func hash(rtf: Data?, html: Data?) -> String {
+        let bytes = rtf.map(normalizedRTF) ?? html ?? Data()
         return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Groups dropped before hashing: Word adds an editing-session id to
+    /// `\rsidtbl` on every copy, and `\info` / `\generator` name the
+    /// document and the app, not the formatting.
+    private static let volatileGroups = ["{\\*\\rsidtbl", "{\\info", "{\\*\\generator"]
+
+    /// Word's revision-session ids on runs, paragraphs and styles
+    /// (`\insrsid8463`, `\charrsid…`, `\pararsid…`), which change when
+    /// the document is edited elsewhere.
+    private static let rsidControlWord = try? NSRegularExpression(pattern: "\\\\[a-z]*rsid-?[0-9]+ ?")
+
+    /// The RTF with `volatileGroups` and rsid control words removed. RTF is
+    /// 7-bit, so Latin-1 round-trips every byte.
+    static func normalizedRTF(_ rtf: Data) -> Data {
+        guard var text = String(data: rtf, encoding: .isoLatin1) else { return rtf }
+        for group in volatileGroups {
+            text = removingGroups(startingWith: group, from: text)
+        }
+        if let rsidControlWord {
+            text = rsidControlWord.stringByReplacingMatches(
+                in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
+        }
+        return text.data(using: .isoLatin1) ?? rtf
+    }
+
+    /// `text` without every brace group that starts with `prefix`, nested
+    /// groups included; `\{`, `\}` and `\\` are escapes, not braces.
+    private static func removingGroups(startingWith prefix: String, from text: String) -> String {
+        let scalars = Array(text.unicodeScalars)
+        let prefixScalars = Array(prefix.unicodeScalars)
+        var result = String.UnicodeScalarView()
+        var index = 0
+        while index < scalars.count {
+            if scalars[index] == "{",
+               index + prefixScalars.count <= scalars.count,
+               Array(scalars[index..<index + prefixScalars.count]) == prefixScalars {
+                var depth = 0
+                while index < scalars.count {
+                    let scalar = scalars[index]
+                    if scalar == "\\" {
+                        index += 2
+                        continue
+                    }
+                    if scalar == "{" { depth += 1 }
+                    if scalar == "}" {
+                        depth -= 1
+                        if depth == 0 {
+                            index += 1
+                            break
+                        }
+                    }
+                    index += 1
+                }
+                continue
+            }
+            result.append(scalars[index])
+            index += 1
+        }
+        return String(result)
     }
 }

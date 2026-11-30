@@ -131,4 +131,43 @@ final class RichTextTests: XCTestCase {
         XCTAssertEqual(html?.formattingHash.count, 64, "SHA-256 in hex")
         XCTAssertNotEqual(html?.formattingHash, bold.formattingHash)
     }
+
+    // MARK: - Word's revision bookkeeping
+
+    /// The shape of Word's clipboard RTF: a session table that grows on
+    /// every copy, document info, and rsid ids on runs and paragraphs.
+    private func wordRTF(sessions: String, runRsid: String, bold: Bool = true, author: String = "A") -> Data {
+        let run = bold ? "\\b\\insrsid\(runRsid) bold words\\b0" : "\\i\\insrsid\(runRsid) bold words\\i0"
+        let rtf = "{\\rtf1\\ansi{\\fonttbl{\\f0 Calibri;}}{\\*\\rsidtbl \(sessions)}"
+            + "{\\info{\\author \(author)}{\\revtim\\yr2026\\mo11\\dy30}}"
+            + "\\pard\\pararsid\(runRsid) Stone test: {\(run)} here and plain tail.\\par}"
+        return Data(rtf.utf8)
+    }
+
+    func testWordSessionIdsDontChangeTheHash() {
+        let first = RichText(rtf: wordRTF(sessions: "\\rsid423293\\rsid920217", runRsid: "423293"), html: nil)
+        let again = RichText(
+            rtf: wordRTF(sessions: "\\rsid423293\\rsid920217\\rsid16660192", runRsid: "2233142", author: "B"),
+            html: nil)
+
+        XCTAssertNotEqual(first?.rtf, again?.rtf, "precondition: different bytes")
+        XCTAssertEqual(first?.formattingHash, again?.formattingHash, "the same formatting copied again")
+    }
+
+    func testWordFormattingStillCounts() {
+        let bold = RichText(rtf: wordRTF(sessions: "\\rsid1", runRsid: "1"), html: nil)
+        let italic = RichText(rtf: wordRTF(sessions: "\\rsid1", runRsid: "1", bold: false), html: nil)
+        XCTAssertNotEqual(bold?.formattingHash, italic?.formattingHash)
+    }
+
+    func testNormalizingKeepsEscapedBracesAndOtherGroups() throws {
+        let rtf = Data("{\\rtf1{\\fonttbl{\\f0 A;}}{\\info{\\title a \\} b}}\\b x\\{y\\}\\b0}".utf8)
+        let normalized = try XCTUnwrap(String(data: RichText.normalizedRTF(rtf), encoding: .isoLatin1))
+        XCTAssertEqual(normalized, "{\\rtf1{\\fonttbl{\\f0 A;}}\\b x\\{y\\}\\b0}")
+    }
+
+    func testStoredHashIsReused() {
+        let rich = RichText(rtf: Data("{\\rtf1 x}".utf8), html: nil, formattingHash: "stored")
+        XCTAssertEqual(rich?.formattingHash, "stored", "no rehash when an item rebuilds its formatting")
+    }
 }

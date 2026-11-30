@@ -161,7 +161,7 @@ final class CBItem {
     /// external storage: check `hasFormatting` first where that matters.
     var richText: RichText? {
         guard hasFormatting else { return nil }
-        return RichText(rtf: rtfData, html: htmlData)
+        return RichText(rtf: rtfData, html: htmlData, formattingHash: formattingHash)
     }
 
     /// Stores `rich` as the item's formatting, or clears it (nil, or an
