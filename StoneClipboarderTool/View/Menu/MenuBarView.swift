@@ -74,7 +74,7 @@ struct MenuBarView: View {
                                 Button {
                                     cbViewModel.copyAndUpdateItem(item)
                                 } label: {
-                                    MenuBarItemView(item: item)
+                                    MenuBarItemView(item: item, showFormatting: settingsManager.keepTextFormatting)
                                 }
                                 .buttonStyle(.plain)
                             }

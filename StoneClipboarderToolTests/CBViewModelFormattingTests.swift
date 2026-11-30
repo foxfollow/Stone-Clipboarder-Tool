@@ -174,6 +174,28 @@ final class CBViewModelFormattingTests: XCTestCase {
         XCTAssertNil(image.rtfData)
     }
 
+    func testPreviewsShowRTFOnlyWhenFormattingIsKept() async throws {
+        let rich = RichTextFixture.rich("Shown", bold: true, html: "<b>Shown</b>")
+        await capture(.text("Shown", rich))
+        let item = try XCTUnwrap(allItems().first)
+
+        XCTAssertEqual(viewModel.formattedRTF(of: item), rich.rtf)
+        XCTAssertEqual(QPPreviewContent(item: item, formatted: true).rtfData, rich.rtf)
+        XCTAssertNil(QPPreviewContent(item: item, formatted: false).rtfData)
+        XCTAssertEqual(item.richTextExportFileName, "Clipboard Text.rtf")
+
+        settings.keepTextFormatting = false
+        XCTAssertNil(viewModel.formattedRTF(of: item))
+    }
+
+    func testHTMLOnlyFormattingHasNoRTFToShow() async throws {
+        await capture(.text("Web", RichText(rtf: nil, html: Data("<b>Web</b>".utf8))))
+        let item = try XCTUnwrap(allItems().first)
+
+        XCTAssertTrue(item.hasFormatting, "still pasted with its HTML")
+        XCTAssertNil(viewModel.formattedRTF(of: item), "HTML is never decoded for a preview")
+    }
+
     func testVaultFingerprintIgnoresFormatting() {
         let key = VaultCrypto.makeKey()
         XCTAssertEqual(

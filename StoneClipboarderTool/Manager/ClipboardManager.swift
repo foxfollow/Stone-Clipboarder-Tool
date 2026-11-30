@@ -250,12 +250,19 @@ final class ClipboardManager: ObservableObject {
 
     func saveItemToFile(_ item: CBItem) {
         let savePanel = NSSavePanel()
+        // Formatted text saves as RTF (a .txt name still saves plain text).
+        let rtf = (settingsManager?.keepTextFormatting ?? true) && item.hasFormatting ? item.rtfData : nil
 
         // Configure save panel based on item type
         switch item.itemType {
         case .text:
-            savePanel.allowedContentTypes = [.plainText]
-            savePanel.nameFieldStringValue = "clipboard_text.txt"
+            if rtf != nil {
+                savePanel.allowedContentTypes = [.rtf, .plainText]
+                savePanel.nameFieldStringValue = "clipboard_text.rtf"
+            } else {
+                savePanel.allowedContentTypes = [.plainText]
+                savePanel.nameFieldStringValue = "clipboard_text.txt"
+            }
 
         case .image:
             savePanel.allowedContentTypes = [.png, .jpeg]
@@ -295,8 +302,12 @@ final class ClipboardManager: ObservableObject {
                 do {
                     switch itemType {
                     case .text:
-                        let textContent = content ?? ""
-                        try textContent.write(to: url, atomically: true, encoding: .utf8)
+                        if let rtf, url.pathExtension.lowercased() == "rtf" {
+                            try rtf.write(to: url)
+                        } else {
+                            let textContent = content ?? ""
+                            try textContent.write(to: url, atomically: true, encoding: .utf8)
+                        }
 
                     case .image:
                         guard let tiffData = imageTiffData,
@@ -320,10 +331,13 @@ final class ClipboardManager: ObservableObject {
                         // Save both text and image in a folder
                         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
 
-                        // Save text file
+                        // Save text file, and its formatting next to it
                         if let textContent = content {
                             let textFile = url.appendingPathComponent("text.txt")
                             try textContent.write(to: textFile, atomically: true, encoding: .utf8)
+                        }
+                        if let rtf {
+                            try rtf.write(to: url.appendingPathComponent("text.rtf"))
                         }
 
                         // Save image file

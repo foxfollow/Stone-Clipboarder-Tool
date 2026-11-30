@@ -29,7 +29,9 @@ class QPQuickLookCoordinator: NSObject, QLPreviewPanelDataSource, QLPreviewPanel
     }
 
     /// Prepare a CBItem for Quick Look by writing its data to a stable file.
-    func prepareItem(_ item: CBItem) -> Bool {
+    /// Formatted text (`formatted`) is written as RTF, which Quick Look shows
+    /// with its formatting.
+    func prepareItem(_ item: CBItem, formatted: Bool) -> Bool {
         // Clean up previous session files before creating a new one
         cleanupTempFiles()
 
@@ -48,17 +50,12 @@ class QPQuickLookCoordinator: NSObject, QLPreviewPanelDataSource, QLPreviewPanel
             MainActor.assumeIsolated { Self.cleanupOldPreviewSessions() }
         }
 
+        let rtf = formatted && item.hasFormatting ? item.rtfData : nil
+
         switch item.itemType {
         case .text:
             guard let content = item.content else { return false }
-            let fileURL = tempDir.appendingPathComponent(item.textExportFileName)
-            do {
-                try content.write(to: fileURL, atomically: true, encoding: .utf8)
-                previewURL = fileURL
-                return true
-            } catch {
-                return false
-            }
+            return writeText(content, rtf: rtf, of: item, in: tempDir)
 
         case .image:
             guard let imageData = item.imageData else { return false }
@@ -106,15 +103,26 @@ class QPQuickLookCoordinator: NSObject, QLPreviewPanelDataSource, QLPreviewPanel
                     return false
                 }
             } else if let content = item.content {
-                let fileURL = tempDir.appendingPathComponent(item.textExportFileName)
-                do {
-                    try content.write(to: fileURL, atomically: true, encoding: .utf8)
-                    previewURL = fileURL
-                    return true
-                } catch {
-                    return false
-                }
+                return writeText(content, rtf: rtf, of: item, in: tempDir)
             }
+            return false
+        }
+    }
+
+    /// The text as a .txt file, or its RTF as an .rtf file.
+    private func writeText(_ content: String, rtf: Data?, of item: CBItem, in folder: URL) -> Bool {
+        do {
+            if let rtf {
+                let fileURL = folder.appendingPathComponent(item.richTextExportFileName)
+                try rtf.write(to: fileURL)
+                previewURL = fileURL
+            } else {
+                let fileURL = folder.appendingPathComponent(item.textExportFileName)
+                try content.write(to: fileURL, atomically: true, encoding: .utf8)
+                previewURL = fileURL
+            }
+            return true
+        } catch {
             return false
         }
     }

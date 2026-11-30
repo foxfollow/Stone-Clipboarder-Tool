@@ -1396,7 +1396,18 @@ class CBViewModel: ObservableObject {
 
     func openInTextEdit(_ item: CBItem) {
         guard let text = item.content else { return }
-        ExternalOpener.openTextInTextEdit(text, fileName: item.textExportFileName)
+        if let rtf = formattedRTF(of: item) {
+            ExternalOpener.openTextInTextEdit(text, fileName: item.richTextExportFileName, rtf: rtf)
+        } else {
+            ExternalOpener.openTextInTextEdit(text, fileName: item.textExportFileName)
+        }
+    }
+
+    /// The item's RTF when formatting is kept; nil for plain text and for
+    /// HTML-only formatting.
+    func formattedRTF(of item: CBItem) -> Data? {
+        guard settingsManager?.keepTextFormatting ?? true, item.hasFormatting else { return nil }
+        return item.rtfData
     }
 
     deinit {

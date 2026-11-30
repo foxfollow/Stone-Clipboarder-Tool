@@ -6,6 +6,8 @@ import SwiftUI
 
 struct BarNavigationCellView: View {
     let item: CBItem
+    /// Mark formatted text (Keep text formatting is on).
+    var showFormatting: Bool = false
 
     var contentPreview: String {
         return item.displayContent
@@ -35,6 +37,9 @@ struct BarNavigationCellView: View {
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    if showFormatting && item.hasFormatting {
+                        FormattedTextBadge()
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -48,9 +48,13 @@ enum ExternalOpener {
     }
 
     /// Opens text in TextEdit, or the default app for .txt without it.
+    /// With `rtf` the file is that RTF document (name it .rtf), so TextEdit
+    /// shows the formatting.
     @discardableResult
-    static func openTextInTextEdit(_ text: String, fileName: String = "Clipboard Text.txt") -> Bool {
-        guard !text.isEmpty, let url = writeTempFile(Data(text.utf8), fileName: fileName) else {
+    static func openTextInTextEdit(
+        _ text: String, fileName: String = "Clipboard Text.txt", rtf: Data? = nil
+    ) -> Bool {
+        guard !text.isEmpty, let url = writeTempFile(rtf ?? Data(text.utf8), fileName: fileName) else {
             return false
         }
         if let textEdit = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") {

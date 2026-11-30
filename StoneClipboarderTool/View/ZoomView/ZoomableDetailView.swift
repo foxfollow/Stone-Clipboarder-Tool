@@ -10,6 +10,7 @@ import AppKit
 
 struct ZoomableDetailView: View {
     @EnvironmentObject var cbViewModel: CBViewModel
+    @EnvironmentObject var settingsManager: SettingsManager
     let item: CBItem
     @Binding var selectedItem: CBItem?
 
@@ -78,8 +79,17 @@ struct ZoomableDetailView: View {
             Group {
                 switch item.itemType {
                 case .text:
-                    ScrollView {
-                        textContentView
+                    if let rtf = formattedRTF, !isEditing {
+                        // Scrolls on its own.
+                        RichTextView(rtf: rtf)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .background(Color(NSColor.controlBackgroundColor))
+                            .cornerRadius(8)
+                    } else {
+                        ScrollView {
+                            textContentView
+                        }
                     }
                 case .image:
                     // Main content area with two-finger zoom support
@@ -111,13 +121,21 @@ struct ZoomableDetailView: View {
                                     .font(.headline)
                                     .foregroundStyle(.secondary)
 
-                                Text(item.content ?? "No text content")
-                                    .textSelection(.enabled)
-                                    .font(.system(.body, design: .monospaced))
-                                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                                    .padding(12)
-                                    .background(Color(NSColor.controlBackgroundColor))
-                                    .cornerRadius(8)
+                                if let rtf = formattedRTF {
+                                    RichTextView(rtf: rtf)
+                                        .frame(minHeight: 80, idealHeight: 160, maxHeight: 300)
+                                        .padding(12)
+                                        .background(Color(NSColor.controlBackgroundColor))
+                                        .cornerRadius(8)
+                                } else {
+                                    Text(item.content ?? "No text content")
+                                        .textSelection(.enabled)
+                                        .font(.system(.body, design: .monospaced))
+                                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                                        .padding(12)
+                                        .background(Color(NSColor.controlBackgroundColor))
+                                        .cornerRadius(8)
+                                }
                             }
 
                             Divider()
@@ -201,22 +219,24 @@ struct ZoomableDetailView: View {
         } // else (item not deleted)
     }
     
+    /// The RTF to show formatted; nil for plain text, HTML-only formatting
+    /// (never decoded) and with Keep text formatting off.
+    private var formattedRTF: Data? {
+        guard settingsManager.keepTextFormatting, item.hasFormatting else { return nil }
+        return item.rtfData
+    }
+
     @ViewBuilder
     private var textContentView: some View {
         if isEditing {
-            TextEditor(text: $editedText)
-                .font(.system(.body, design: .monospaced))
-                .padding(12)
-                .background(Color(NSColor.textBackgroundColor))
-                .cornerRadius(8)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(Color.accentColor, lineWidth: 2)
-                )
-                .frame(minWidth: 400, minHeight: 200)
-                .onChange(of: editedText) { oldValue, newValue in
-                    hasChanges = newValue != (item.content ?? "")
+            VStack(alignment: .leading, spacing: 6) {
+                if item.hasFormatting {
+                    Label("Saving an edit removes the formatting.", systemImage: "textformat")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
+                textEditor
+            }
         } else {
             Text(item.content ?? "No content")
                 .textSelection(.enabled)
@@ -226,6 +246,22 @@ struct ZoomableDetailView: View {
                 .background(Color(NSColor.controlBackgroundColor))
                 .cornerRadius(8)
         }
+    }
+
+    private var textEditor: some View {
+        TextEditor(text: $editedText)
+            .font(.system(.body, design: .monospaced))
+            .padding(12)
+            .background(Color(NSColor.textBackgroundColor))
+            .cornerRadius(8)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.accentColor, lineWidth: 2)
+            )
+            .frame(minWidth: 400, minHeight: 200)
+            .onChange(of: editedText) { oldValue, newValue in
+                hasChanges = newValue != (item.content ?? "")
+            }
     }
     
     @ViewBuilder

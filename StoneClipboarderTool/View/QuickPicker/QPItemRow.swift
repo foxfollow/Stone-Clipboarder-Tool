@@ -25,6 +25,8 @@ struct QPItemRow: View {
     var showBadges: Bool = true
     /// An image's recognized text under its "[Image - W×H]" line.
     var showImageText: Bool = true
+    /// Mark formatted text (Keep text formatting is on).
+    var showFormatting: Bool = false
     /// ⌃1…⌃9 pastes this row; set only while ⌃ is held.
     var pasteNumber: Int?
 
@@ -120,6 +122,10 @@ struct QPItemRow: View {
                     Text(typeLabel)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+
+                    if showFormatting && item.hasFormatting {
+                        FormattedTextBadge()
+                    }
 
                     if showBadges {
                         categoryBadges

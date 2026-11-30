@@ -211,6 +211,8 @@ final class CBItem {
 
     /// Temp file names for the item's text, image and file content.
     var textExportFileName: String { exportFileName(fallback: "Clipboard Text.txt") }
+    /// For the text with its formatting (an RTF document).
+    var richTextExportFileName: String { exportFileName(fallback: "Clipboard Text.rtf") }
     var imageExportFileName: String { exportFileName(fallback: "Clipboard Image.png") }
     var fileExportFileName: String { exportFileName(fallback: fileName ?? "Clipboard File") }
 

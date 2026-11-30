@@ -586,6 +586,7 @@ struct QuickPickerView: View {
                 showLanguage: showsLanguageBadge,
                 showBadges: settingsManager?.showRowBadges ?? true,
                 showImageText: settingsManager?.showImageTextInRows ?? true,
+                showFormatting: settingsManager?.keepTextFormatting ?? true,
                 pasteNumber: { [activeTab, heldHint] index, count in
                     heldHint == .control ? activeTab.pasteNumber(forRow: index, count: count) : nil
                 }

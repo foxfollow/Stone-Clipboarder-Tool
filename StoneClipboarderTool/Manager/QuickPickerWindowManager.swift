@@ -396,13 +396,15 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
 
         switch mode {
         case .native:
-            guard quickLookCoordinator.prepareItem(item) else { return }
+            guard quickLookCoordinator.prepareItem(
+                item, formatted: settingsManager?.keepTextFormatting ?? true) else { return }
             quickLookCoordinator.showPreview()
         case .custom:
             customPreviewManager.allowsExpanding = false
             let triggerKey = settingsManager?.quickLookTriggerKey ?? .space
             customPreviewManager.triggerKeyHint = triggerKey == .space ? "⎵ to close" : "→ to close"
-            customPreviewManager.showPreview(for: item, relativeTo: window)
+            customPreviewManager.showPreview(
+                for: item, formatted: settingsManager?.keepTextFormatting ?? true, relativeTo: window)
         case .disabled:
             break
         }
