@@ -274,7 +274,7 @@ final class PinManager: ObservableObject {
         let (w, h) = pinSize(for: item, settings: settings)
         let origin = nextSpawnOrigin(for: NSSize(width: w, height: h))
 
-        return PinnedItemConfig(
+        let config = PinnedItemConfig(
             itemType: item.itemType,
             content: item.content,
             imageData: item.imageData,
@@ -288,6 +288,11 @@ final class PinManager: ObservableObject {
             opacity: settings.pinDefaultOpacity,
             sourceTimestamp: item.timestamp
         )
+        // Kept even with formatting off, so turning it on later applies.
+        let rich = item.richText
+        config.rtfData = rich?.rtf
+        config.htmlData = rich?.html
+        return config
     }
 
     /// Window size at pin time. For images the window is sized to the image's

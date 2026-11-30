@@ -148,12 +148,15 @@ final class PinWindowController: NSObject, NSWindowDelegate, ObservableObject {
         pb.clearContents()
         switch state.itemType {
         case .text, .combined:
-            // Use the live (possibly edited) text, not the original snapshot.
-            pb.setString(state.editedText, forType: .string)
+            // Use the live (possibly edited) text, not the original snapshot,
+            // with its formatting while it is unedited.
+            let rich = state.formattingToCopy(keepingFormatting: settingsManager?.keepTextFormatting ?? true)
+            var objects: [NSPasteboardWriting] = [RichText.pasteboardItem(text: state.editedText, rich: rich)]
             if state.itemType == .combined,
                let data = state.imageData, let img = NSImage(data: data) {
-                pb.writeObjects([img])
+                objects.append(img)
             }
+            pb.writeObjects(objects)
         case .image:
             if let data = state.imageData, let img = NSImage(data: data) {
                 pb.writeObjects([img])
@@ -179,7 +182,12 @@ final class PinWindowController: NSObject, NSWindowDelegate, ObservableObject {
         case .text, .combined:
             let text = state.editedText
             if !text.isEmpty {
-                ExternalOpener.openTextInTextEdit(text)
+                let rich = state.formattingToCopy(keepingFormatting: settingsManager?.keepTextFormatting ?? true)
+                if let rtf = rich?.rtf {
+                    ExternalOpener.openTextInTextEdit(text, fileName: "Clipboard Text.rtf", rtf: rtf)
+                } else {
+                    ExternalOpener.openTextInTextEdit(text)
+                }
                 return
             }
             // Combined with no text → fall through to the image.

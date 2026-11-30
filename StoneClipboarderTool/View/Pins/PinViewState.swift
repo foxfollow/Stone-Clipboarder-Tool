@@ -29,6 +29,8 @@ final class PinViewState: ObservableObject {
     let fileData: Data?
     let fileName: String?
     let fileUTI: String?
+    /// The text's formatting, copied back with it while the text is unedited.
+    let richText: RichText?
     /// Pre-decoded image for display (covers .image / .combined and image files).
     let displayImage: NSImage?
 
@@ -54,6 +56,7 @@ final class PinViewState: ObservableObject {
         self.fileData = fileSnapshot
         self.fileName = config.fileName
         self.fileUTI = config.fileUTI
+        self.richText = type == .text || type == .combined ? config.richText : nil
 
         switch type {
         case .image, .combined:
@@ -77,6 +80,13 @@ final class PinViewState: ObservableObject {
         self.isCollapsed = config.isCollapsed
         self.imageZoom = config.imageZoom
         self.editedText = contentSnapshot ?? ""
+    }
+
+    /// The formatting to copy or open with the text: only while the text
+    /// is the original (an edit leaves plain text) and when kept.
+    func formattingToCopy(keepingFormatting: Bool) -> RichText? {
+        guard keepingFormatting, editedText == (content ?? "") else { return nil }
+        return richText
     }
 }
 

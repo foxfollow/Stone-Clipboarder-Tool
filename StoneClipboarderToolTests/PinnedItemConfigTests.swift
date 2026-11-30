@@ -88,4 +88,29 @@ final class PinnedItemConfigTests: XCTestCase {
         let b = PinnedItemConfig(itemType: .text, x: 0, y: 0, width: 1, height: 1)
         XCTAssertNotEqual(a.id, b.id)
     }
+
+    // MARK: - Formatting
+
+    @MainActor
+    func testPinKeepsTheFormattingUntilItsTextIsEdited() {
+        let rich = RichTextFixture.rich("Pinned", bold: true, html: "<b>Pinned</b>")
+        let config = PinnedItemConfig(itemType: .text, content: "Pinned", x: 0, y: 0, width: 100, height: 100)
+        config.rtfData = rich.rtf
+        config.htmlData = rich.html
+
+        let state = PinViewState(config: config)
+        XCTAssertEqual(state.richText, rich)
+        XCTAssertEqual(state.formattingToCopy(keepingFormatting: true), rich)
+        XCTAssertNil(state.formattingToCopy(keepingFormatting: false), "formatting off: plain text")
+
+        state.editedText = "Pinned, edited"
+        XCTAssertNil(state.formattingToCopy(keepingFormatting: true), "an edit leaves plain text")
+    }
+
+    @MainActor
+    func testPlainPinHasNoFormatting() {
+        let config = PinnedItemConfig(itemType: .text, content: "plain", x: 0, y: 0, width: 100, height: 100)
+        XCTAssertNil(config.richText)
+        XCTAssertNil(PinViewState(config: config).formattingToCopy(keepingFormatting: true))
+    }
 }
