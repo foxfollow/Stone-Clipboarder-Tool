@@ -456,6 +456,19 @@ class CBViewModel: ObservableObject {
     /// image older than the newest 25 of its size is saved again.
     private let imageCandidateLimit = 25
 
+    /// The history item a restored pin came from. When each formatting is
+    /// its own item, the one with the pin's formatting comes first; the
+    /// text alone decides otherwise, or when that one is gone.
+    func sourceItem(ofPin pin: PinnedItemConfig) -> CBItem? {
+        if settingsManager?.keepTextFormatting ?? true,
+           settingsManager?.separateFormattingVariants ?? false,
+           pin.itemType == .text || pin.itemType == .combined,
+           let item = existingItem(matching: pin.formattedContentKey) {
+            return item
+        }
+        return existingItem(matching: pin.contentKey)
+    }
+
     /// An item with the same content anywhere in the history, not only among
     /// the loaded rows. Inline columns (text preview; file name and byte
     /// size; image size) select the candidates, newest first, and only

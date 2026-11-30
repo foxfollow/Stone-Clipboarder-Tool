@@ -122,4 +122,12 @@ final class PinnedItemConfig {
             type: itemType, content: content, imageData: imageData,
             fileData: fileData, fileName: fileName)
     }
+
+    /// `contentKey` that also needs the pin's formatting, for when each
+    /// formatting is its own item.
+    var formattedContentKey: CBItem.ContentKey {
+        CBItem.ContentKey(
+            type: itemType, content: content, imageData: imageData,
+            fileData: fileData, fileName: fileName, formatting: .exact(richText?.formattingHash))
+    }
 }

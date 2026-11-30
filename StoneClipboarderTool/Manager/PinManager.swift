@@ -219,7 +219,7 @@ final class PinManager: ObservableObject {
             // shows the pin badge and deleting it closes the pin. Looked up in
             // the store: at launch `items` isn't loaded yet, which is why this
             // used to find nothing.
-            if let item = viewModel?.existingItem(matching: config.contentKey) {
+            if let item = viewModel?.sourceItem(ofPin: config) {
                 configIdsByItemId[item.persistentModelID] = config.id
                 pinnedItemIds.insert(item.persistentModelID)
             }
