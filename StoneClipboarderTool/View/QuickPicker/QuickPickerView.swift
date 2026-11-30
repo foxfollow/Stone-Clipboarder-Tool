@@ -1807,11 +1807,16 @@ struct QuickPickerView: View {
     }
 
     /// The selection holds formatted text and formatting is kept: ⇧⏎ then
-    /// pastes differently from ⏎. Reads only the inline flag.
+    /// pastes differently from ⏎. One row reads only the inline flag; a
+    /// range is joined as RTF, so only RTF counts there (HTML-only items,
+    /// as Chrome copies them, paste plain either way).
     private var selectionHasFormatting: Bool {
         guard settingsManager?.keepTextFormatting ?? true else { return false }
         if let range = selectedRange(), range.count > 1 {
-            return range.contains { filteredItems[safe: $0]?.hasFormatting == true }
+            return range.contains { index in
+                guard let item = filteredItems[safe: index], item.hasFormatting else { return false }
+                return item.rtfData != nil
+            }
         }
         return filteredItems[safe: selectedIndex]?.hasFormatting == true
     }
