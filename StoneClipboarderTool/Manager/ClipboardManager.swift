@@ -140,15 +140,47 @@ final class ClipboardManager: ObservableObject {
             return
         }
 
-        // Read the text once; only probe for an image (no decoding) here.
-        // The formatting is read only when it's kept.
-        let rich = (settingsManager?.keepTextFormatting ?? true) ? RichText.read(from: pasteboard) : nil
-        let text = Self.capturedText(
-            string: pasteboard.string(forType: .string), rtf: rich?.rtf ?? rtfWithoutPlainText())
+        // Read the text once; only probe for an image (no decoding) and for
+        // RTF (types only) here.
+        let string = pasteboard.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 }
+        let hasRTF = pasteboard.availableType(from: [.rtf, .rtfd]) != nil
         let hasImage = NSImage.canInit(with: pasteboard)
         let captureMode = settingsManager?.clipboardCaptureMode ?? .textOnly
+        let kinds = Self.captureKinds(for: captureMode, hasText: string != nil || hasRTF, hasImage: hasImage)
 
-        for kind in Self.captureKinds(for: captureMode, hasText: text != nil, hasImage: hasImage) {
+        // Formatting is read only when the text is captured and it's kept;
+        // RTF also when it is the only text.
+        let keepsFormatting = settingsManager?.keepTextFormatting ?? true
+        let capturesText = kinds.contains(.text) || kinds.contains(.combined)
+        let hasFormatting = pasteboard.availableType(from: [.rtf, .rtfd, .html]) != nil
+        guard capturesText, keepsFormatting ? hasFormatting : (string == nil && hasRTF) else {
+            deliverCapture(kinds, text: string, rich: nil, source: source)
+            return
+        }
+
+        // Excel, Numbers and Word make the formatting of a large copy on
+        // demand, tens of MB of it: read it off the main thread.
+        let changeCount = pasteboard.changeCount
+        nonisolated(unsafe) let pasteboard = pasteboard
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let rich = keepsFormatting ? RichText.read(from: pasteboard) : nil
+            let rtf = rich?.rtf ?? (string == nil ? pasteboard.data(forType: .rtf) : nil)
+            let text = Self.capturedText(string: string, rtf: rtf)
+            await self?.finishCapture(kinds, text: text, rich: rich, changeCount: changeCount, source: source)
+        }
+    }
+
+    /// Delivers a capture whose formatting was read in the background,
+    /// unless something else was copied meanwhile (the next poll takes that).
+    private func finishCapture(
+        _ kinds: [CaptureKind], text: String?, rich: RichText?, changeCount: Int, source: CaptureSource?
+    ) {
+        guard pasteboard.changeCount == changeCount else { return }
+        deliverCapture(kinds, text: text, rich: rich, source: source)
+    }
+
+    private func deliverCapture(_ kinds: [CaptureKind], text: String?, rich: RichText?, source: CaptureSource?) {
+        for kind in kinds {
             switch kind {
             case .text:
                 if let text { onClipboardChange?(.text(text, rich), source) }
@@ -169,13 +201,6 @@ final class ClipboardManager: ObservableObject {
     nonisolated static func capturedText(string: String?, rtf: Data?) -> String? {
         if let string, !string.isEmpty { return string }
         return rtf.flatMap(RichText.plainText(fromRTF:))
-    }
-
-    /// RTF read for its text alone (formatting off) when there is no plain
-    /// text, so such a copy isn't missed.
-    private func rtfWithoutPlainText() -> Data? {
-        guard pasteboard.availableType(from: [.string]) == nil else { return nil }
-        return pasteboard.data(forType: .rtf)
     }
 
     /// Image bytes as the source app provided them: PNG, else TIFF, else
