@@ -46,7 +46,7 @@ item or pins, and the `ScreenshotTour` when asked (docs/DEMO_MODE.md).
 | ClipboardManager | 0.5 s pasteboard poll; capture rules (`captureKinds`); the frontmost app as `CaptureSource` (when `recordSourceApp`); size check and background read of copied files; writes items back to the pasteboard, recording `changeCount` so its own writes aren't captured; pause timer; Save to File | CBViewModel via `onClipboardChange`; SettingsManager; `ExcludedApp` |
 | HotkeyManager | Loads `HotkeyConfig`, registers Carbon hotkeys through `HotkeyShortcut`, runs the actions | CBViewModel (`copyAndUpdateItem`), PasteSimulator, QuickPickerDelegate, PinManager |
 | QuickPickerWindowManager | The non-activating `KeyCapturingPanel` hosting QuickPickerView; focus and key routing; click-outside/Esc; Quick Look vs custom preview; session-only position | CBViewModel, SettingsManager, PinManager, TypePaster |
-| TypePaster | ⌘⇧⏎ type-out: `KeyboardLayoutTables` maps characters to real key codes (active layout plus ASCII fallback, no keypad keys) and presses modifiers as real keys; Esc cancels | CGEvent |
+| TypePaster | ⌘⇧⏎ type-out: `KeyboardLayoutTables` maps characters to real key codes (active layout plus ASCII fallback, no keypad keys) and presses modifiers as real keys (SyntheticKeyboard); Esc cancels | CGEvent |
 | PinManager | Pin lifecycle: FIFO cap, persistence to `PinnedItemConfig`, restore at launch with a link back to the history item by content, closes pins on `.clipboardItemDeleted`; publishes `pinnedItemIds` and `activePinSnapshots` | CBViewModel (`existingItem(matching:)`), PinWindowController |
 | PinWindowController | One floating `PinPanel`: lock, click-through (⌘-hold), opacity, collapse, edge snap; debounced saves of its config | PinManager, PasteboardFileStore, ExternalOpener |
 | MenuBarManager | NSStatusItem and the popover hosting MenuBarView; icon follows pause state | CBViewModel, SettingsManager, ClipboardManager |
@@ -108,6 +108,7 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 | MainWindow | Find and bring forward the "Clipboard History" window |
 | NSColorPanel+Open | `isOpen` / `closeIfOpen()` for the shared Colors panel without creating it |
 | PasteSimulator | ⌘V after a delay, or the Accessibility alert |
+| SyntheticKeyboard | Key events as a keyboard makes them, for PasteSimulator and TypePaster: modifiers as their own `flagsChanged` keys with device bits, a short hold per key, waiting for the shortcut's modifiers to be released. Remote desktops (Windows App) and web consoles need this |
 | PasteboardFileStore | Temp files behind file items on the pasteboard |
 | TextRecognizer | Vision OCR |
 

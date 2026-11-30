@@ -95,9 +95,13 @@ all pins.
       save the joined text as a new item); mixed items paste one by one.
 - [ ] ⌥⏎ on an image pastes its recognized text (OCR).
 - [ ] ⌘⇧⏎ types text out key by key; Esc stops it. Try a terminal, a
-      remote desktop, and a Ukrainian keyboard layout: Latin letters,
-      capitals and !@# arrive correctly. The typed item moves to the top of
-      the history, but the pasteboard keeps what it had.
+      remote desktop, a vSphere web console in Safari and in Chrome, and a
+      Ukrainian keyboard layout: Latin letters, capitals and !@# arrive
+      correctly. The typed item moves to the top of the history, but the
+      pasteboard keeps what it had.
+- [ ] Pasting into a Windows remote desktop (Windows App): ⏎ in the
+      Quick Picker, ⌃⌥1 and ⌃⇧1 paste the text in Windows, not a "v".
+      Also when the hotkey's keys are released slowly.
 - [ ] ⌘⌥⇧⏎ types out the text on the clipboard now (e.g. copied from a
       password manager or an excluded app), whatever row is selected; with
       no text on the clipboard it beeps and the picker stays open.

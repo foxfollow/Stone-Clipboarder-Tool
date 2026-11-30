@@ -26,26 +26,14 @@ enum PasteSimulator {
         return true
     }
 
-    /// Posts ⌘V after `delay`, or shows the Accessibility alert.
+    /// Posts ⌘V after `delay`, or shows the Accessibility alert. ⌘ goes
+    /// down as its own key (SyntheticKeyboard), so a remote desktop pastes
+    /// instead of typing "v". Runs off the main thread: it waits for the
+    /// shortcut's modifiers to be released and holds each key briefly.
     static func paste(after delay: TimeInterval = defaultDelay) {
         guard ensureAccessibility() else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            postCommandV()
-        }
-    }
-
-    private static func postCommandV() {
-        let keyV = CGKeyCode(kVK_ANSI_V)
-        guard let source = CGEventSource(stateID: .hidSystemState),
-              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: keyV, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keyV, keyDown: false)
-        else { return }
-
-        keyDown.flags = .maskCommand
-        keyUp.flags = .maskCommand
-        keyDown.post(tap: .cghidEventTap)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            keyUp.post(tap: .cghidEventTap)
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + delay) {
+            SyntheticKeyboard.postCommandV()
         }
     }
 }
