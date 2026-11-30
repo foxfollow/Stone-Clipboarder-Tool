@@ -258,6 +258,12 @@ final class PinWindowController: NSObject, NSWindowDelegate, ObservableObject {
         guard state.itemType == .text || state.itemType == .combined else { return }
         guard config.modelContext != nil else { return }
         config.content = text
+        // The formatting belongs to the pinned text. Dropped from the store
+        // once the text differs, or after a relaunch (when the edited text
+        // is the snapshot) it would be copied with text it doesn't fit.
+        if text != (state.content ?? "") {
+            config.clearFormatting()
+        }
         scheduleSave()
     }
 

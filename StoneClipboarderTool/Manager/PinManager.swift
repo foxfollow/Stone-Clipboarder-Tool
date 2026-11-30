@@ -289,9 +289,7 @@ final class PinManager: ObservableObject {
             sourceTimestamp: item.timestamp
         )
         // Kept even with formatting off, so turning it on later applies.
-        let rich = item.richText
-        config.rtfData = rich?.rtf
-        config.htmlData = rich?.html
+        config.setRichText(item.richText)
         return config
     }
 

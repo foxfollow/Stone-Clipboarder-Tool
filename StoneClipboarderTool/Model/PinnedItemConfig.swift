@@ -103,6 +103,18 @@ final class PinnedItemConfig {
         RichText(rtf: rtfData, html: htmlData)
     }
 
+    /// Stores `rich` as the pinned text's formatting, or none.
+    func setRichText(_ rich: RichText?) {
+        rtfData = rich?.rtf
+        htmlData = rich?.html
+    }
+
+    /// The pin's text was edited: its formatting no longer fits.
+    func clearFormatting() {
+        guard rtfData != nil || htmlData != nil else { return }
+        setRichText(nil)
+    }
+
     /// The snapshot as a dedup key, to find the history item it came from.
     /// Reads external-storage fields: call outside SwiftUI body evaluation.
     var contentKey: CBItem.ContentKey {

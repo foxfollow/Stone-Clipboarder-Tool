@@ -95,8 +95,7 @@ final class PinnedItemConfigTests: XCTestCase {
     func testPinKeepsTheFormattingUntilItsTextIsEdited() {
         let rich = RichTextFixture.rich("Pinned", bold: true, html: "<b>Pinned</b>")
         let config = PinnedItemConfig(itemType: .text, content: "Pinned", x: 0, y: 0, width: 100, height: 100)
-        config.rtfData = rich.rtf
-        config.htmlData = rich.html
+        config.setRichText(rich)
 
         let state = PinViewState(config: config)
         XCTAssertEqual(state.richText, rich)
@@ -105,6 +104,29 @@ final class PinnedItemConfigTests: XCTestCase {
 
         state.editedText = "Pinned, edited"
         XCTAssertNil(state.formattingToCopy(keepingFormatting: true), "an edit leaves plain text")
+    }
+
+    func testClearingFormattingAfterAnEdit() {
+        let config = PinnedItemConfig(itemType: .text, content: "Hello", x: 0, y: 0, width: 100, height: 100)
+        config.setRichText(RichTextFixture.rich("Hello", bold: true, html: "<b>Hello</b>"))
+        XCTAssertNotNil(config.richText)
+
+        config.clearFormatting()
+
+        XCTAssertNil(config.rtfData)
+        XCTAssertNil(config.htmlData)
+        XCTAssertNil(config.richText)
+    }
+
+    @MainActor
+    func testEditedPinRelaunchedCopiesPlainText() {
+        // What commitTextEdit leaves in the store: the edited text and no
+        // formatting. A relaunch snapshots exactly that.
+        let config = PinnedItemConfig(itemType: .text, content: "Goodbye", x: 0, y: 0, width: 100, height: 100)
+        config.setRichText(RichTextFixture.rich("Hello", bold: true))
+        config.clearFormatting()
+
+        XCTAssertNil(PinViewState(config: config).formattingToCopy(keepingFormatting: true))
     }
 
     @MainActor
