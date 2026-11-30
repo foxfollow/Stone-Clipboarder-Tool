@@ -707,9 +707,12 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
                     MainActor.assumeIsolated {
                         guard let self = self, self.window?.isVisible == true else { return }
                         // The Touch ID / password prompt is another process:
-                        // the picker waits for it, and for the Colors panel.
-                        if self.keepsPickerOpen { return }
-                        // Delay slightly so "Open with" button action fires and temp files survive
+                        // the picker waits for it.
+                        if self.isVaultAuthenticating { return }
+                        // Delay slightly so "Open with" button action fires and temp files survive.
+                        // Checked then, not now: the Colors panel hides once
+                        // the app is really inactive (another app was
+                        // clicked), and the picker closes with it.
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                             guard !self.keepsPickerOpen else { return }
                             self.hideQuickPicker()

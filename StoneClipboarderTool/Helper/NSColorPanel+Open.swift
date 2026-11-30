@@ -15,11 +15,12 @@ extension NSColorPanel {
         sharedColorPanelExists && shared.isVisible
     }
 
-    /// Hides the shared Colors panel if it is on screen, so it doesn't stay
-    /// behind tied to a color well that is gone.
+    /// Takes the shared Colors panel off screen, so it doesn't stay behind
+    /// tied to a color well that is gone. Also when it is only hidden: the
+    /// panel hides while the app is inactive and would come back with it.
     @MainActor
     static func closeIfOpen() {
-        guard isOpen else { return }
+        guard sharedColorPanelExists else { return }
         shared.orderOut(nil)
     }
 }

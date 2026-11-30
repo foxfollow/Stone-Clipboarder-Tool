@@ -203,8 +203,9 @@ all pins.
       value and ⏎ (the editor doesn't save), Esc in the panel (closes only
       the panel). Closing the panel gives the editor its keys back; ⏎
       saves the color. Closing the editor or the picker closes the panel.
-      A click in another app with the panel closed still closes the
-      picker.
+      A click in another app closes the picker and the panel (also while
+      the panel is open), and the panel doesn't come back when the picker
+      opens again.
 - [ ] ⌥E on an entry: rename, ⌥↑/⌥↓ reorder, ⌃⌥⌫ (or ⌃⌥⌦; also straight from the list) asks, ⏎ deletes, Esc keeps it; pressing it twice only asks again, ⌥⌫ deletes a word of the title. ⌥L locks.
 - [ ] Locking the screen (⌃⌘Q), sleep and the screen saver lock the tab.
       Reopening the picker within the relock time (default 1 h after the
