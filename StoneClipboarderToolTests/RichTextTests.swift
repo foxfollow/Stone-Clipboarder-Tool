@@ -170,4 +170,22 @@ final class RichTextTests: XCTestCase {
         let rich = RichText(rtf: Data("{\\rtf1 x}".utf8), html: nil, formattingHash: "stored")
         XCTAssertEqual(rich?.formattingHash, "stored", "no rehash when an item rebuilds its formatting")
     }
+
+    // MARK: - Preview length
+
+    func testPreviewCutsBeforeASplitCharacterAndSaysWhatIsLeft() {
+        // "ab" + 👍 (two UTF-16 units) + "cd": a cut at 3 would halve the emoji.
+        let string = NSAttributedString(string: "ab\u{1F44D}cd")
+
+        let cut = RichTextView.truncated(string, to: 3).string
+
+        XCTAssertTrue(cut.hasPrefix("ab\n"), "the emoji goes whole to the hidden part")
+        XCTAssertTrue(cut.hasSuffix("... (3 more characters)"), "👍, c and d")
+    }
+
+    func testShortPreviewIsUnchanged() {
+        let string = NSAttributedString(string: "short")
+        XCTAssertEqual(RichTextView.truncated(string, to: 100).string, "short")
+        XCTAssertEqual(RichTextView.truncated(string, to: nil).string, "short")
+    }
 }

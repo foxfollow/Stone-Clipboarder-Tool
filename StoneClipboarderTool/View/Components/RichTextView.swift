@@ -44,10 +44,22 @@ struct RichTextView: NSViewRepresentable {
               let textView = scrollView.documentView as? NSTextView
         else { return }
         context.coordinator.shownRTF = rtf
-        var string = RichText.attributedString(fromRTF: rtf) ?? NSAttributedString()
-        if let maxLength, string.length > maxLength {
-            string = string.attributedSubstring(from: NSRange(location: 0, length: maxLength))
-        }
-        textView.textStorage?.setAttributedString(string)
+        let string = RichText.attributedString(fromRTF: rtf) ?? NSAttributedString()
+        textView.textStorage?.setAttributedString(Self.truncated(string, to: maxLength))
+    }
+
+    /// The first `maxLength` UTF-16 units, cut before a character that
+    /// would be split (an emoji, a letter with its accent), followed by how
+    /// much was left out, as the plain previews say it.
+    static func truncated(_ string: NSAttributedString, to maxLength: Int?) -> NSAttributedString {
+        guard let maxLength, string.length > maxLength else { return string }
+        let end = (string.string as NSString).rangeOfComposedCharacterSequence(at: maxLength).location
+        let shown = NSMutableAttributedString(attributedString: string.attributedSubstring(
+            from: NSRange(location: 0, length: end)))
+        let hidden = String(string.string.utf16.dropFirst(end)) ?? ""
+        shown.append(NSAttributedString(
+            string: "\n\n... (\(hidden.count) more characters)",
+            attributes: [.foregroundColor: NSColor.secondaryLabelColor, .font: NSFont.systemFont(ofSize: 12)]))
+        return shown
     }
 }
