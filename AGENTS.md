@@ -106,7 +106,8 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
 - Unit tests cover models and enums, `HotkeyShortcut`, the capture rules,
   CBViewModel (list paging, deduplication, queries, cleanup, categories),
   the content classifier and category filters, pin linking, settings and
-  the type-out key tables, and the Passwords vault (format, store, lock
+  the type-out key tables, text formatting (`RichText`, ClipboardManager on
+  a private pasteboard, its dedup), and the Passwords vault (format, store, lock
   policy, VaultManager with a stub authenticator). Clipboard, windows, hotkeys and
   synthetic key events are checked by hand with TESTING_GUIDE.md.
 
@@ -158,6 +159,11 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
   `PasteboardFileStore`, "open in another app" through `ExternalOpener`,
   previews through `QPQuickLookCoordinator`. Don't write clipboard content
   anywhere else.
+- **Text formatting.** RTF / HTML ride along with the plain text, which
+  stays the item's identity. Never decode HTML (`NSAttributedString(html:)`
+  goes through WebKit and can load remote resources). Type-out and
+  Passwords are always plain text. Tests write a private
+  `NSPasteboard(name:)`, never `.general`.
 - **The 0.5 s poll.** `ClipboardManager.checkClipboard()` must stay cheap
   until `changeCount` changes. Decode images, run OCR or read files only
   after a confirmed change, and read large files off the main thread.

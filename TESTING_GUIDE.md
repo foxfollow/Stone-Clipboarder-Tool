@@ -28,6 +28,22 @@ hand with this list.
 - [ ] Re-copying something already in the history, even an old item far
       down the list, moves that item to the top instead of adding a second
       one.
+- [ ] Keep text formatting (Settings → General, on by default): copy
+      bold / italic / colored text from TextEdit, Pages, Notes, Safari and
+      Chrome. The row shows the "textformat" badge; ⏎ in the Quick Picker
+      pastes it formatted into TextEdit (rich), Pages, Notes, Mail and a
+      web editor, and as plain text into Terminal. ⇧⏎ pastes plain text;
+      "Return pastes plain text" (Settings → Quick Picker) swaps them.
+      Hotkeys and the menu bar paste formatted. Switched off: no badge,
+      every paste is plain.
+- [ ] The same text copied again with other formatting updates the item
+      (the latest wins, a plain copy drops it); with "Keep each formatting
+      as its own item" each formatting is a separate item.
+- [ ] Formatted text: the detail pane, the custom preview and Quick Look
+      show the formatting (readable in Dark Mode); Open in TextEdit and
+      Save to File give an .rtf. Editing the text warns and saves plain
+      text. A pin of it copies formatted until its text is edited. Moving
+      it to Passwords keeps only the text.
 - [ ] Pause (menu bar → pause timer): nothing is captured until it ends or
       you resume; the menu bar icon changes while paused.
 - [ ] Excluded apps (Settings → Excluded Apps): nothing copied in an
