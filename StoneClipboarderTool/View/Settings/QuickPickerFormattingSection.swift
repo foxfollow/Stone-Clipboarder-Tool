@@ -25,6 +25,16 @@ struct QuickPickerFormattingSection: View {
                   ? "Swap what Return and Shift-Return do with formatted text"
                   : "Turn on Keep text formatting (General) first")
             .settingsAnchor("quickPicker.returnPastesPlain")
+
+            Picker("Formatted text previews as:", selection: $settingsManager.quickPickerFormattedTextPreview) {
+                ForEach(FormattedTextPreview.allCases, id: \.self) { preview in
+                    Text(preview.displayName).tag(preview)
+                }
+            }
+            .pickerStyle(.menu)
+            .disabled(!settingsManager.keepTextFormatting)
+            .help("How Quick Look and the custom preview show formatted text, and the file Quick Look's \"Open with\" gets")
+            .settingsAnchor("quickPicker.formattedPreview")
         }
     }
 }

@@ -197,6 +197,9 @@ enum SettingsSearchIndex {
         entry("quickPicker.returnPastesPlain", "Return pastes plain text", .quickPicker, "Formatting",
               keywords: ["shift return", "enter", "rich text", "formatting", "plain text", "match style", "bold"],
               note: "When Keep text formatting is on"),
+        entry("quickPicker.formattedPreview", "Formatted text previews as", .quickPicker, "Formatting",
+              keywords: ["quick look", "preview", "rtf", "txt", "open with", "textedit", "rich text", "plain text"],
+              note: "When Keep text formatting is on"),
         entry("quickPicker.typeOutDelay", "Type-out delay per character", .quickPicker, "Type-Out Paste",
               keywords: ["type out", "⌘⇧⏎", "remote desktop", "speed", "keystrokes"]),
     ]

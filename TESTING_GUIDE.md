@@ -35,6 +35,8 @@ hand with this list.
       web editor, and as plain text into Terminal. ⇧⏎ pastes plain text
       (also with the cursor in the search field);
       "Return pastes plain text" (Settings → Quick Picker) swaps them.
+      "Formatted text previews as" Plain text: Quick Look, the custom
+      preview and Quick Look's "Open with" get .txt.
       Hotkeys and the menu bar paste formatted. Switched off: no badge,
       every paste is plain.
 - [ ] The same text copied again with other formatting updates the item
@@ -116,6 +118,9 @@ all pins.
       Ukrainian keyboard layout: Latin letters, capitals and !@# arrive
       correctly. The typed item moves to the top of the history, but the
       pasteboard keeps what it had.
+- [ ] vSphere web console in Safari: open the picker with its shortcut
+      over the console, type out with ⌘⇧⏎, then type by hand: both reach
+      the console (the shortcut's ⌃⌥ isn't left held there).
 - [ ] Pasting into a Windows remote desktop (Windows App): ⏎ in the
       Quick Picker, ⌃⌥1 and ⌃⇧1 paste the text in Windows, not a "v".
       Also when the hotkey's keys are released slowly.

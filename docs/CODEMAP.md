@@ -70,7 +70,7 @@ item or pins, and the `ScreenshotTour` when asked (docs/DEMO_MODE.md).
 | PinnedItemConfig | `@Model` pin: content snapshot plus layout and flags, settings container; `contentKey` |
 | ExcludedApp | `@Model` bundle id whose copies are ignored, settings container |
 | Vault/ | `VaultPayload` (one entry: type, title, content, image, file; dedupe, search, order), `VaultCrypto` ("SCTV" + version + AES-GCM, header and entry id authenticated), `VaultStore` (`<root>/<uuid>.sctv`, owner-only, atomic writes; a file that won't open is counted and kept), `VaultLockPolicy` (sliding unlock window), `VaultFingerprint` (HMAC of an entry's content under its own Keychain key: recognizes a copy of a saved entry while locked), `VaultKeyWrapper` (the vault key wrapped with the optional Passwords password: PBKDF2-HMAC-SHA256 600 000 rounds + AES-GCM), `VaultPasswordRules` |
-| Types/ | Persisted enums (`CBItemType`, `ClipboardCaptureMode`, `QuickLookMode`, `QuickLookTriggerKey`, `TimeUnit`), `ClipboardContent`, the ClipboardManager → CBViewModel handoff (text carries its `RichText`), and `RichText`: RTF / HTML bytes read from and written to the pasteboard, RTF joins and the formatting hash. HTML is never decoded (WebKit could load remote resources) |
+| Types/ | Persisted enums (`CBItemType`, `ClipboardCaptureMode`, `QuickLookMode`, `QuickLookTriggerKey`, `FormattedTextPreview`, `TimeUnit`), `ClipboardContent`, the ClipboardManager → CBViewModel handoff (text carries its `RichText`), and `RichText`: RTF / HTML bytes read from and written to the pasteboard, RTF joins and the formatting hash. HTML is never decoded (WebKit could load remote resources) |
 
 ### ViewModel/CBViewModel.swift
 
@@ -108,7 +108,7 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 | MainWindow | Find and bring forward the "Clipboard History" window |
 | NSColorPanel+Open | `isOpen` / `closeIfOpen()` for the shared Colors panel without creating it |
 | PasteSimulator | ⌘V after a delay, or the Accessibility alert |
-| SyntheticKeyboard | Key events as a keyboard makes them, for PasteSimulator and TypePaster: modifiers as their own `flagsChanged` keys with device bits, a short hold per key, waiting for the shortcut's modifiers to be released. Remote desktops (Windows App) and web consoles need this |
+| SyntheticKeyboard | Key events as a keyboard makes them, for PasteSimulator and TypePaster: modifiers as their own `flagsChanged` keys with device bits, a short hold per key, waiting for the shortcut's modifiers to be released. Remote desktops (Windows App) and web consoles need this. `releaseModifiers` first tells the target app every modifier is up: it saw the picker shortcut's ⌃⌥ go down, never up |
 | PasteboardFileStore | Temp files behind file items on the pasteboard |
 | TextRecognizer | Vision OCR |
 
