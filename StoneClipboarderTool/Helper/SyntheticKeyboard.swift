@@ -43,6 +43,25 @@ enum SyntheticKeyboard {
         }
     }
 
+    /// Every modifier key, left and right, for `releaseModifiers`.
+    static let allModifierKeyCodes: [CGKeyCode] = [
+        kVK_Control, kVK_RightControl, kVK_Option, kVK_RightOption,
+        kVK_Shift, kVK_RightShift, kVK_Command, kVK_RightCommand,
+    ].map { CGKeyCode($0) }
+
+    /// Tells the target app every modifier is up. The shortcut that opened
+    /// the Quick Picker (⌃⌥Space) went down while that app was in front and
+    /// came up while the picker was: the app saw the press, never the
+    /// release. A web console in Safari (vSphere) then holds Ctrl+Alt for
+    /// good, so nothing typed arrives, by hand either, until it reloads.
+    /// Call once the user has let go (`waitForModifierRelease`).
+    static func releaseModifiers(source: CGEventSource, location: CGEventTapLocation) {
+        for keyCode in allModifierKeyCodes {
+            postModifier(keyCode: keyCode, down: false, flags: [], source: source, location: location)
+        }
+        usleep(modifierSettleMicroseconds)
+    }
+
     /// One modifier press or release. `flags` is the cumulative state after
     /// this change, as the window server reports real modifier keys.
     static func postModifier(
@@ -88,6 +107,8 @@ enum SyntheticKeyboard {
         guard let source = CGEventSource(stateID: .hidSystemState) else { return }
         let location = CGEventTapLocation.cghidEventTap
         let command = CGKeyCode(kVK_Command)
+
+        releaseModifiers(source: source, location: location)
 
         postModifier(keyCode: command, down: true, flags: .maskCommand, source: source, location: location)
         usleep(commandSettleMicroseconds)

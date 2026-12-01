@@ -224,6 +224,8 @@ final class TypePaster {
             // this point; those modifiers would combine with the first
             // keystrokes (uppercase, or worse, fire shortcuts). Let go first.
             SyntheticKeyboard.waitForModifierRelease(isCancelled: { token.isCancelled })
+            // The target app may still think the picker's shortcut is held.
+            SyntheticKeyboard.releaseModifiers(source: source, location: location)
 
             // Modifiers stay down across a run of characters that need them, the
             // way a hand does for "ABC" — fewer state changes for the far end to
