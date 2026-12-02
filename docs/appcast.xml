@@ -10,6 +10,16 @@
         <description>Updates for StoneClipboarderTool</description>
         <language>en</language>
 
+        <new>
+            <li>🪟 NEW: Keep text formatting: bold, fonts, colors and links copied from Pages, Notes, Mail, Word or a browser are saved and pasted back. Fields that take only plain text still get plain text. On by default in Settings → General; off pastes plain text as before</li>
+            <li>⌨️ NEW: ⇧↩ in the Quick Picker pastes without the formatting; "Return pastes plain text" in Settings → Quick Picker swaps ↩ and ⇧↩</li>
+            <li>✨ NEW: Formatted text has a badge in the lists, shows its formatting in the main window, Quick Look and the preview (or as plain text, Settings → Quick Picker), and opens or saves as an .rtf file</li>
+            <li>✨ NEW: "Keep each formatting as its own item" (Settings → General) keeps the same text copied with other formatting as a separate item</li>
+            <li>🛠️ FIXED: Pasting into a Windows remote desktop (Windows App) pastes instead of typing a "v"</li>
+            <li>⌨️ IMPROVED: Type-out and paste first release the Quick Picker shortcut's keys in the target app and hold each key briefly, for remote desktops and web consoles</li>
+            <li>🐛 FIXED: Choosing a Passwords entry's icon color no longer closes the Quick Picker</li>
+        </new>
+
     <item>
         <title>Version 1.11.1</title>
         <link>https://foxfollow.github.io/Stone-Clipboarder-Tool/</link>

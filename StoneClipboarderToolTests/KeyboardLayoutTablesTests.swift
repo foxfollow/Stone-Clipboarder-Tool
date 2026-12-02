@@ -62,4 +62,17 @@ final class KeyboardLayoutTablesTests: XCTestCase {
 
         XCTAssertEqual(KeyStroke.hardwareFlags([]), [], "no modifiers, no device bits")
     }
+
+    func testCommandAndControlGetTheirDeviceBitsToo() {
+        // Windows App turns a left ⌘ into Ctrl only when it sees that key:
+        // a bare ⌘-flagged V arrives in Windows as "v".
+        let command = KeyStroke.hardwareFlags(.maskCommand)
+        XCTAssertTrue(command.contains(.maskCommand))
+        XCTAssertEqual(command.rawValue & KeyStroke.deviceLeftCommand, KeyStroke.deviceLeftCommand)
+        XCTAssertEqual(command.rawValue & KeyStroke.deviceLeftShift, 0)
+
+        let control = KeyStroke.hardwareFlags(.maskControl)
+        XCTAssertEqual(control.rawValue & KeyStroke.deviceLeftControl, KeyStroke.deviceLeftControl)
+        XCTAssertEqual(control.rawValue & KeyStroke.deviceLeftCommand, 0)
+    }
 }

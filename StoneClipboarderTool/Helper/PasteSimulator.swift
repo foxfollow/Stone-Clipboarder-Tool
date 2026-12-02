@@ -26,26 +26,28 @@ enum PasteSimulator {
         return true
     }
 
-    /// Posts ⌘V after `delay`, or shows the Accessibility alert.
+    /// One paste at a time: a ⌘V waits for the shortcut's modifiers to be
+    /// released, and the next item must not reach the pasteboard before the
+    /// previous ⌘V was posted (it would be pasted twice, the earlier never).
+    nonisolated private static let queue = DispatchQueue(label: "PasteSimulator", qos: .userInitiated)
+
+    /// Posts ⌘V after `delay`, or shows the Accessibility alert. For an item
+    /// already on the pasteboard.
     static func paste(after delay: TimeInterval = defaultDelay) {
-        guard ensureAccessibility() else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            postCommandV()
-        }
+        paste(after: delay) { true }
     }
 
-    private static func postCommandV() {
-        let keyV = CGKeyCode(kVK_ANSI_V)
-        guard let source = CGEventSource(stateID: .hidSystemState),
-              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: keyV, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keyV, keyDown: false)
-        else { return }
-
-        keyDown.flags = .maskCommand
-        keyUp.flags = .maskCommand
-        keyDown.post(tap: .cghidEventTap)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            keyUp.post(tap: .cghidEventTap)
+    /// In turn with every other paste: waits `delay`, runs `write` on the
+    /// main actor to put the item on the pasteboard, then posts ⌘V (⌘ as its
+    /// own key, so a remote desktop pastes instead of typing "v"). Nothing
+    /// is posted when `write` returns false.
+    static func paste(after delay: TimeInterval = defaultDelay, writing write: @escaping @MainActor () -> Bool) {
+        guard ensureAccessibility() else { return }
+        queue.async {
+            usleep(UInt32(max(0, delay) * 1_000_000))
+            let wrote = DispatchQueue.main.sync { MainActor.assumeIsolated { write() } }
+            guard wrote else { return }
+            SyntheticKeyboard.postCommandV()
         }
     }
 }

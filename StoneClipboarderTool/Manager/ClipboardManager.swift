@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 final class ClipboardManager: ObservableObject {
     private var timer: Timer?
     private var lastChangeCount: Int = 0
-    private let pasteboard = NSPasteboard.general
+    private let pasteboard: NSPasteboard
 
     /// A new capture and, when "Remember the source app" is on, the app in
     /// front at the time.
@@ -29,7 +29,10 @@ final class ClipboardManager: ObservableObject {
     @Published var pauseEndDate: Date?
     private var pauseTimer: Timer?
 
-    init() {
+    /// Tests pass a pasteboard of their own (`NSPasteboard(name:)`), never
+    /// the general one.
+    init(pasteboard: NSPasteboard = .general) {
+        self.pasteboard = pasteboard
         lastChangeCount = pasteboard.changeCount
     }
 
@@ -110,7 +113,8 @@ final class ClipboardManager: ObservableObject {
     nonisolated static let maxFileSize = 100 * 1024 * 1024
 
     /// Runs every 0.5 s: must stay cheap until changeCount differs.
-    private func checkClipboard() {
+    /// Internal for tests.
+    func checkClipboard() {
         guard pasteboard.changeCount != lastChangeCount else { return }
 
         lastChangeCount = pasteboard.changeCount
@@ -136,25 +140,67 @@ final class ClipboardManager: ObservableObject {
             return
         }
 
-        // Read the text once; only probe for an image (no decoding) here.
-        let text = pasteboard.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 }
+        // Read the text once; only probe for an image (no decoding) and for
+        // RTF (types only) here.
+        let string = pasteboard.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 }
+        let hasRTF = pasteboard.availableType(from: [.rtf, .rtfd]) != nil
         let hasImage = NSImage.canInit(with: pasteboard)
         let captureMode = settingsManager?.clipboardCaptureMode ?? .textOnly
+        let kinds = Self.captureKinds(for: captureMode, hasText: string != nil || hasRTF, hasImage: hasImage)
 
-        for kind in Self.captureKinds(for: captureMode, hasText: text != nil, hasImage: hasImage) {
+        // Formatting is read only when the text is captured and it's kept;
+        // RTF also when it is the only text.
+        let keepsFormatting = settingsManager?.keepTextFormatting ?? true
+        let capturesText = kinds.contains(.text) || kinds.contains(.combined)
+        let hasFormatting = pasteboard.availableType(from: [.rtf, .rtfd, .html]) != nil
+        guard capturesText, keepsFormatting ? hasFormatting : (string == nil && hasRTF) else {
+            deliverCapture(kinds, text: string, rich: nil, source: source)
+            return
+        }
+
+        // Excel, Numbers and Word make the formatting of a large copy on
+        // demand, tens of MB of it: read it off the main thread.
+        let changeCount = pasteboard.changeCount
+        nonisolated(unsafe) let pasteboard = pasteboard
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let rich = keepsFormatting ? RichText.read(from: pasteboard) : nil
+            let rtf = rich?.rtf ?? (string == nil ? pasteboard.data(forType: .rtf) : nil)
+            let text = Self.capturedText(string: string, rtf: rtf)
+            await self?.finishCapture(kinds, text: text, rich: rich, changeCount: changeCount, source: source)
+        }
+    }
+
+    /// Delivers a capture whose formatting was read in the background,
+    /// unless something else was copied meanwhile (the next poll takes that).
+    private func finishCapture(
+        _ kinds: [CaptureKind], text: String?, rich: RichText?, changeCount: Int, source: CaptureSource?
+    ) {
+        guard pasteboard.changeCount == changeCount else { return }
+        deliverCapture(kinds, text: text, rich: rich, source: source)
+    }
+
+    private func deliverCapture(_ kinds: [CaptureKind], text: String?, rich: RichText?, source: CaptureSource?) {
+        for kind in kinds {
             switch kind {
             case .text:
-                if let text { onClipboardChange?(.text(text), source) }
+                if let text { onClipboardChange?(.text(text, rich), source) }
             case .image:
                 if let data = pasteboardImageData() { onClipboardChange?(.image(data), source) }
             case .combined:
                 if let text, let data = pasteboardImageData() {
-                    onClipboardChange?(.combined(text, data), source)
+                    onClipboardChange?(.combined(text, data, rich), source)
                 } else if let text {
-                    onClipboardChange?(.text(text), source)
+                    onClipboardChange?(.text(text, rich), source)
                 }
             }
         }
+    }
+
+    /// The text of a copy: its plain text, or, when an app offers only RTF,
+    /// the text of the RTF. nil when empty.
+    nonisolated static func capturedText(string: String?, rtf: Data?) -> String? {
+        if let string, !string.isEmpty { return string }
+        return rtf.flatMap(RichText.plainText(fromRTF:))
     }
 
     /// Image bytes as the source app provided them: PNG, else TIFF, else
@@ -195,9 +241,10 @@ final class ClipboardManager: ObservableObject {
         onClipboardChange?(content, source)
     }
 
-    func copyToClipboard(_ text: String) {
+    /// Puts text on the pasteboard, with its formatting when given.
+    func copyToClipboard(_ text: String, rich: RichText? = nil) {
         pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        pasteboard.writeObjects([RichText.pasteboardItem(text: text, rich: rich)])
         lastChangeCount = pasteboard.changeCount
         pasteboardChangedAfterSecret()
     }
@@ -228,12 +275,19 @@ final class ClipboardManager: ObservableObject {
 
     func saveItemToFile(_ item: CBItem) {
         let savePanel = NSSavePanel()
+        // Formatted text saves as RTF (a .txt name still saves plain text).
+        let rtf = (settingsManager?.keepTextFormatting ?? true) && item.hasFormatting ? item.rtfData : nil
 
         // Configure save panel based on item type
         switch item.itemType {
         case .text:
-            savePanel.allowedContentTypes = [.plainText]
-            savePanel.nameFieldStringValue = "clipboard_text.txt"
+            if rtf != nil {
+                savePanel.allowedContentTypes = [.rtf, .plainText]
+                savePanel.nameFieldStringValue = "clipboard_text.rtf"
+            } else {
+                savePanel.allowedContentTypes = [.plainText]
+                savePanel.nameFieldStringValue = "clipboard_text.txt"
+            }
 
         case .image:
             savePanel.allowedContentTypes = [.png, .jpeg]
@@ -273,8 +327,12 @@ final class ClipboardManager: ObservableObject {
                 do {
                     switch itemType {
                     case .text:
-                        let textContent = content ?? ""
-                        try textContent.write(to: url, atomically: true, encoding: .utf8)
+                        if let rtf, url.pathExtension.lowercased() == "rtf" {
+                            try rtf.write(to: url)
+                        } else {
+                            let textContent = content ?? ""
+                            try textContent.write(to: url, atomically: true, encoding: .utf8)
+                        }
 
                     case .image:
                         guard let tiffData = imageTiffData,
@@ -298,10 +356,13 @@ final class ClipboardManager: ObservableObject {
                         // Save both text and image in a folder
                         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
 
-                        // Save text file
+                        // Save text file, and its formatting next to it
                         if let textContent = content {
                             let textFile = url.appendingPathComponent("text.txt")
                             try textContent.write(to: textFile, atomically: true, encoding: .utf8)
+                        }
+                        if let rtf {
+                            try rtf.write(to: url.appendingPathComponent("text.rtf"))
                         }
 
                         // Save image file
@@ -321,14 +382,17 @@ final class ClipboardManager: ObservableObject {
         }
     }
     
-    /// Puts the item on the pasteboard. Returns false when it has nothing to
-    /// copy (missing content or undecodable image data).
+    /// Puts the item on the pasteboard, text with its formatting when
+    /// `formatted` (the formatting's external storage isn't read otherwise).
+    /// Returns false when it has nothing to copy (missing content or
+    /// undecodable image data).
     @discardableResult
-    func copyItemToClipboard(_ item: CBItem) -> Bool {
+    func copyItemToClipboard(_ item: CBItem, formatted: Bool) -> Bool {
+        let rich = formatted ? item.richText : nil
         switch item.itemType {
         case .text:
             guard let content = item.content, !content.isEmpty else { return false }
-            copyToClipboard(content)
+            copyToClipboard(content, rich: rich)
             return true
         case .image:
             guard let image = item.image else { return false }
@@ -341,7 +405,7 @@ final class ClipboardManager: ObservableObject {
             // Copy both text and image to clipboard
             var objects: [NSPasteboardWriting] = []
             if let content = item.content, !content.isEmpty {
-                objects.append(content as NSPasteboardWriting)
+                objects.append(RichText.pasteboardItem(text: content, rich: rich))
             }
             if let image = item.image {
                 objects.append(image)

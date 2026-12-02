@@ -52,6 +52,18 @@ enum DemoData {
         settings.saveCategory(browsersGroup)
     }
 
+    /// RTF of `content` in Helvetica with `bold` in bold, as Mail copies it.
+    static func formattedRTF(_ content: String, bold: String) -> Data? {
+        let regular = NSFont(name: "Helvetica", size: 13) ?? NSFont.systemFont(ofSize: 13)
+        let string = NSMutableAttributedString(string: content, attributes: [.font: regular])
+        let range = (content as NSString).range(of: bold)
+        if range.location != NSNotFound {
+            string.addAttribute(.font, value: NSFontManager.shared.convert(regular, toHaveTrait: .boldFontMask),
+                                range: range)
+        }
+        return RichText.rtf(from: string)
+    }
+
     /// Text, links, code, a document number, titled favorites, images with
     /// recognized text and a QR code, a file, and older filler so the counts
     /// look lived in. Image results are given, not computed, so the demo
@@ -71,6 +83,12 @@ enum DemoData {
             context.insert(item)
         }
         func text(_ content: String) -> CBItem { CBItem(timestamp: now, content: content, itemType: .text) }
+        /// Text copied with formatting: `bold` in bold, the rest regular.
+        func formatted(_ content: String, bold: String) -> CBItem {
+            let item = text(content)
+            item.setRichText(formattedRTF(content, bold: bold).flatMap { RichText(rtf: $0, html: nil) })
+            return item
+        }
         let siteURL = "https://foxfollow.github.io/Stone-Clipboarder-Tool/"
 
         add(text("brew install stone-clipboarder-tool"), ago: 8, app: "com.apple.Terminal", appName: "Terminal")
@@ -78,7 +96,8 @@ enum DemoData {
             app: "com.apple.Safari", appName: "Safari",
             image: ImageClassifier.Result(
                 recognizedText: "Release notes 1.11.0\n\(siteURL)", foundText: true, ranVisual: true))
-        add(text("Dear team, please find the signed contract attached. I'll be in the office tomorrow."),
+        add(formatted("Dear team, please find the signed contract attached. I'll be in the office tomorrow.",
+                      bold: "signed contract"),
             ago: 260, app: "com.apple.mail", appName: "Mail", title: "Reply to the bank", favorite: 0)
         add(text("Звіт за квартал — до 19.05.2026"), ago: 410, app: "com.apple.Notes", appName: "Notes")
         add(text("git remote add origin https://github.com/foxfollow/Stone-Clipboarder-Tool.git"),

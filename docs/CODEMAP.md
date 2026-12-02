@@ -43,10 +43,10 @@ item or pins, and the `ScreenshotTour` when asked (docs/DEMO_MODE.md).
 
 | File | Owns / does | Talks to |
 | --- | --- | --- |
-| ClipboardManager | 0.5 s pasteboard poll; capture rules (`captureKinds`); the frontmost app as `CaptureSource` (when `recordSourceApp`); size check and background read of copied files; writes items back to the pasteboard, recording `changeCount` so its own writes aren't captured; pause timer; Save to File | CBViewModel via `onClipboardChange`; SettingsManager; `ExcludedApp` |
+| ClipboardManager | 0.5 s pasteboard poll; capture rules (`captureKinds`); the frontmost app as `CaptureSource` (when `recordSourceApp`); size check and background read of copied files; the text's formatting (`RichText.read` off the main thread, only when the text is captured and `keepTextFormatting`; dropped if the pasteboard changed meanwhile); writes items back to the pasteboard (text with its formatting when asked), recording `changeCount` so its own writes aren't captured; takes its pasteboard in `init` so tests use a private one; pause timer; Save to File | CBViewModel via `onClipboardChange`; SettingsManager; `ExcludedApp` |
 | HotkeyManager | Loads `HotkeyConfig`, registers Carbon hotkeys through `HotkeyShortcut`, runs the actions | CBViewModel (`copyAndUpdateItem`), PasteSimulator, QuickPickerDelegate, PinManager |
 | QuickPickerWindowManager | The non-activating `KeyCapturingPanel` hosting QuickPickerView; focus and key routing; click-outside/Esc; Quick Look vs custom preview; session-only position | CBViewModel, SettingsManager, PinManager, TypePaster |
-| TypePaster | ⌘⇧⏎ type-out: `KeyboardLayoutTables` maps characters to real key codes (active layout plus ASCII fallback, no keypad keys) and presses modifiers as real keys; Esc cancels | CGEvent |
+| TypePaster | ⌘⇧⏎ type-out: `KeyboardLayoutTables` maps characters to real key codes (active layout plus ASCII fallback, no keypad keys) and presses modifiers as real keys (SyntheticKeyboard); Esc cancels | CGEvent |
 | PinManager | Pin lifecycle: FIFO cap, persistence to `PinnedItemConfig`, restore at launch with a link back to the history item by content, closes pins on `.clipboardItemDeleted`; publishes `pinnedItemIds` and `activePinSnapshots` | CBViewModel (`existingItem(matching:)`), PinWindowController |
 | PinWindowController | One floating `PinPanel`: lock, click-through (⌘-hold), opacity, collapse, edge snap; debounced saves of its config | PinManager, PasteboardFileStore, ExternalOpener |
 | MenuBarManager | NSStatusItem and the popover hosting MenuBarView; icon follows pause state | CBViewModel, SettingsManager, ClipboardManager |
@@ -60,7 +60,7 @@ item or pins, and the `ScreenshotTour` when asked (docs/DEMO_MODE.md).
 
 | File | What |
 | --- | --- |
-| CBItem | `@Model`, clipboard container. External storage: `content`, `imageData`, `fileData`, `thumbnailData`. Inline: `timestamp`, `itemType`, `fileName`, `fileUTI`, `isFavorite`, `orderIndex`, `title` (user-given, optional), `contentPreview` (first 100 characters), `imageSize` ("W×H"), `fileSize`, `categoryKeys` (",link,link.full,…"), `languageCode`, `classificationStamp`, `sourceAppBundleID` / `sourceAppName`, `recognizedText` (what OCR read in an image, ≤10,000 characters) and `barcodeText` (QR / barcode contents from the visual pass), both searched by `matchesSearch`, `textRecognitionState` (OCR not requested / pending for a new image / queued by "Recognize Text in All Images" / no text / found / failed), `visualAnalysisVersion` (the visual pass, apart from the rules stamp; negative = failed; `visualNotApplicable` for items without an image), `imageAnalysisFailures` (failed Vision runs; `retryFailedImageAnalysis` retries failures at launch up to `ImageClassifier.maxRetries`). `classify(with:image:)` holds all image bookkeeping. Also the thumbnail cache (never written during render), `ContentKey` / `hasSameContent` for deduplication, `matchesSearch`, `classify(with:)` |
+| CBItem | `@Model`, clipboard container. External storage: `content`, `imageData`, `fileData`, `thumbnailData`, `rtfData` / `htmlData` (the text's formatting; `setRichText`, `richText`). Inline formatting flags: `hasFormatting` (row badge, skip loading) and `formattingHash` (dedup when each formatting is its own item; `ContentKey.formatting` is `.any` for pins and Passwords). Inline: `timestamp`, `itemType`, `fileName`, `fileUTI`, `isFavorite`, `orderIndex`, `title` (user-given, optional), `contentPreview` (first 100 characters), `imageSize` ("W×H"), `fileSize`, `categoryKeys` (",link,link.full,…"), `languageCode`, `classificationStamp`, `sourceAppBundleID` / `sourceAppName`, `recognizedText` (what OCR read in an image, ≤10,000 characters) and `barcodeText` (QR / barcode contents from the visual pass), both searched by `matchesSearch`, `textRecognitionState` (OCR not requested / pending for a new image / queued by "Recognize Text in All Images" / no text / found / failed), `visualAnalysisVersion` (the visual pass, apart from the rules stamp; negative = failed; `visualNotApplicable` for items without an image), `imageAnalysisFailures` (failed Vision runs; `retryFailedImageAnalysis` retries failures at launch up to `ImageClassifier.maxRetries`). `classify(with:image:)` holds all image bookkeeping. Also the thumbnail cache (never written during render), `ContentKey` / `hasSameContent` for deduplication, `matchesSearch`, `classify(with:)` |
 | ContentClassifier | Finds links, emails, phones, addresses, dates (NSDataDetector), code, JSON, paths, the language (NaturalLanguage) and regex-rule matches in the first 4000 characters; `key` for a match, `key.full` when it covers the whole text. `Ruleset` compiles the rules once and carries the `stamp` |
 | ImageClassifier | Vision on a downscaled (2048 px) image, two independent parts: the visual pass (QR codes and barcodes with payloads, faces, transparency) and OCR. `CBItem.classify(with:image:)` stores the text and runs it through ContentClassifier. Synchronous, off the main thread only |
 | ItemCategory | A chip: built-in (stable ids `link` … `language`, image ones `ocr`, `barcode`, `face`, `transparent`), regex rule or app group, with match mode, SF Symbol or emoji, color. `builtIns`, `merged(stored:)`, `matches(_:)`, `count(in:)`. JSON in UserDefaults, not a `@Model` |
@@ -70,7 +70,7 @@ item or pins, and the `ScreenshotTour` when asked (docs/DEMO_MODE.md).
 | PinnedItemConfig | `@Model` pin: content snapshot plus layout and flags, settings container; `contentKey` |
 | ExcludedApp | `@Model` bundle id whose copies are ignored, settings container |
 | Vault/ | `VaultPayload` (one entry: type, title, content, image, file; dedupe, search, order), `VaultCrypto` ("SCTV" + version + AES-GCM, header and entry id authenticated), `VaultStore` (`<root>/<uuid>.sctv`, owner-only, atomic writes; a file that won't open is counted and kept), `VaultLockPolicy` (sliding unlock window), `VaultFingerprint` (HMAC of an entry's content under its own Keychain key: recognizes a copy of a saved entry while locked), `VaultKeyWrapper` (the vault key wrapped with the optional Passwords password: PBKDF2-HMAC-SHA256 600 000 rounds + AES-GCM), `VaultPasswordRules` |
-| Types/ | Persisted enums (`CBItemType`, `ClipboardCaptureMode`, `QuickLookMode`, `QuickLookTriggerKey`, `TimeUnit`) and `ClipboardContent`, the ClipboardManager → CBViewModel handoff |
+| Types/ | Persisted enums (`CBItemType`, `ClipboardCaptureMode`, `QuickLookMode`, `QuickLookTriggerKey`, `FormattedTextPreview`, `TimeUnit`), `ClipboardContent`, the ClipboardManager → CBViewModel handoff (text carries its `RichText`), and `RichText`: RTF / HTML bytes read from and written to the pasteboard, RTF joins and the formatting hash. HTML is never decoded (WebKit could load remote resources) |
 
 ### ViewModel/CBViewModel.swift
 
@@ -106,7 +106,9 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 | SettingsSearchIndex | Every setting the Settings search finds (page, heading, keywords, the `.settingsAnchor` id of its row), plus each hotkey action and category; `search` ranks title matches first |
 | ExternalOpener | Temp file + open in Preview / TextEdit / the default app |
 | MainWindow | Find and bring forward the "Clipboard History" window |
+| NSColorPanel+Open | `isOpen` / `closeIfOpen()` for the shared Colors panel without creating it |
 | PasteSimulator | ⌘V after a delay, or the Accessibility alert |
+| SyntheticKeyboard | Key events as a keyboard makes them, for PasteSimulator and TypePaster: modifiers as their own `flagsChanged` keys with device bits, a short hold per key, waiting for the shortcut's modifiers to be released. Remote desktops (Windows App) and web consoles need this. `releaseModifiers` first tells the target app every modifier is up: it saw the picker shortcut's ⌃⌥ go down, never up |
 | PasteboardFileStore | Temp files behind file items on the pasteboard |
 | TextRecognizer | Vision OCR |
 
@@ -135,7 +137,10 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 
 QuickPickerWindowManager also observes `NSApplication.willResignActiveNotification`
 to close the picker when another app takes over, except while the Touch ID
-prompt is up (`VaultManager.isAuthenticating`).
+prompt is up (`VaultManager.isAuthenticating`) or the Colors panel of the
+Passwords editor's color well is open (`keepsPickerOpen`). It observes
+`NSWindow.willCloseNotification` to take key back when that panel closes,
+and closes the panel when the picker or the editor closes.
 
 ### Persistent state
 
@@ -182,8 +187,8 @@ app's container for sandboxed Debug builds).
 | --- | --- | --- |
 | ⌘Q down / up (local) | AppDelegate | app lifetime / while ⌘Q is held |
 | Esc cancels type-out (global + local) | TypePaster | while typing |
-| Click outside, Esc (global); key re-routing (local) | QuickPickerWindowManager | while the picker is open |
-| ⌘ / ⌃ held alone (flagsChanged: number hints), Tab, ⇧Tab (Tab only refocuses the search while it lost focus), ⌘1…⌘9 (tabs), ⌃1…⌃9 (paste that row; ⌃9 = last on Favs and Passwords), ⌥P, ⌥⏎, ⌥E, ⌥L, ⌥R and ⌃⌥⌫ (unlocked Passwords tab; ⌥ letters pass through while its password is typed), ⌥←/⌥→ and ⌥⇧←/⌥⇧→ (category chips, only while there are chips); in the ⌥E editors ⏎, Esc, ⌥F, ⌥K, ⌥R, ⌥↑/⌥↓, ⌃⌥⌫ (local) | QuickPickerView `TabKeyInterceptor` | while the picker is open |
+| Click outside, Esc (global; both ignored while `keepsPickerOpen`); key re-routing (local) | QuickPickerWindowManager | while the picker is open |
+| ⌘ / ⌃ held alone (flagsChanged: number hints), Tab, ⇧Tab (Tab only refocuses the search while it lost focus), ⌘1…⌘9 (tabs), ⌃1…⌃9 (paste that row; ⌃9 = last on Favs and Passwords), ⌥P, ⌥⏎, ⇧⏎, ⌥E, ⌥L, ⌥R and ⌃⌥⌫ (unlocked Passwords tab; ⌥ letters pass through while its password is typed), ⌥←/⌥→ and ⌥⇧←/⌥⇧→ (category chips, only while there are chips); in the ⌥E editors ⏎, Esc, ⌥F, ⌥K, ⌥R, ⌥↑/⌥↓, ⌃⌥⌫ (local; keys typed in the Colors panel pass through) | QuickPickerView `TabKeyInterceptor` | while the picker is open |
 | Screen lock, screen saver (distributed); sleep, display sleep, session switch (workspace) | VaultManager | app lifetime |
 | ⌘ held over click-through pins (global + local) | PinWindowController | while click-through is on |
 | ⌘C / ⌘W in a pin (local; ⌘C copies a text selection first, else the whole pin) | PinContentView `CommandKeyHandler` | while the pin is in a window |

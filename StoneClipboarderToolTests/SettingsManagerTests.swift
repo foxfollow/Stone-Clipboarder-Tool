@@ -39,6 +39,59 @@ final class SettingsManagerTests: XCTestCase {
         XCTAssertEqual(SettingsManager(defaults: defaults).clipboardCaptureMode, .bothAsOne)
     }
 
+    func testFormattingDefaults() {
+        let settings = SettingsManager(defaults: defaults)
+        XCTAssertTrue(settings.keepTextFormatting, "formatting is kept on a fresh install")
+        XCTAssertFalse(settings.separateFormattingVariants)
+        XCTAssertFalse(settings.quickPickerReturnPastesPlain)
+    }
+
+    func testFormattingSettingsArePersisted() {
+        let settings = SettingsManager(defaults: defaults)
+        settings.keepTextFormatting = false
+        settings.separateFormattingVariants = true
+        settings.quickPickerReturnPastesPlain = true
+
+        XCTAssertEqual(defaults.object(forKey: "keepTextFormatting") as? Bool, false)
+        let reloaded = SettingsManager(defaults: defaults)
+        XCTAssertFalse(reloaded.keepTextFormatting)
+        XCTAssertTrue(reloaded.separateFormattingVariants)
+        XCTAssertTrue(reloaded.quickPickerReturnPastesPlain)
+    }
+
+    func testQuickPickerReturnAndShiftReturnPasteOppositeWays() {
+        let settings = SettingsManager(defaults: defaults)
+        XCTAssertTrue(settings.quickPickerPastesFormatting(shift: false), "⏎ keeps the formatting")
+        XCTAssertFalse(settings.quickPickerPastesFormatting(shift: true), "⇧⏎ pastes plain text")
+
+        settings.quickPickerReturnPastesPlain = true
+        XCTAssertFalse(settings.quickPickerPastesFormatting(shift: false))
+        XCTAssertTrue(settings.quickPickerPastesFormatting(shift: true))
+
+        settings.keepTextFormatting = false
+        XCTAssertFalse(settings.quickPickerPastesFormatting(shift: false), "off: always plain")
+        XCTAssertFalse(settings.quickPickerPastesFormatting(shift: true))
+    }
+
+    func testFormattedTextPreviewSetting() {
+        let settings = SettingsManager(defaults: defaults)
+        XCTAssertEqual(settings.quickPickerFormattedTextPreview, .richText)
+        XCTAssertTrue(settings.quickPickerPreviewsFormatting)
+
+        settings.quickPickerFormattedTextPreview = .plainText
+        XCTAssertEqual(defaults.string(forKey: "quickPickerFormattedTextPreview"), "txt")
+        XCTAssertEqual(SettingsManager(defaults: defaults).quickPickerFormattedTextPreview, .plainText)
+        XCTAssertFalse(settings.quickPickerPreviewsFormatting)
+
+        settings.quickPickerFormattedTextPreview = .richText
+        settings.keepTextFormatting = false
+        XCTAssertFalse(settings.quickPickerPreviewsFormatting, "formatting off: always plain")
+
+        defaults.set("docx", forKey: "quickPickerFormattedTextPreview")
+        XCTAssertEqual(SettingsManager(defaults: defaults).quickPickerFormattedTextPreview, .richText)
+        XCTAssertEqual(FormattedTextPreview.allCases.map(\.rawValue), ["rtf", "txt"], "shipped raw values")
+    }
+
     func testUnknownStoredEnumFallsBackToDefault() {
         defaults.set("gone", forKey: "quickLookMode")
         XCTAssertEqual(SettingsManager(defaults: defaults).quickLookMode, .native)

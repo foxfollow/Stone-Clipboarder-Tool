@@ -10,6 +10,7 @@ struct QuickPickerSettingsView: View {
         Form {
             QuickPickerTabOrderSection()
             QuickLookSection()
+            QuickPickerFormattingSection()
             TypeOutPasteSection()
         }
         .formStyle(.grouped)

@@ -94,6 +94,8 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
     // Observes app resign-active so QuickPicker closes when an external app activates
     // (e.g. "Open with TextEdit" in QL, whether TextEdit was already running or not).
     private var resignActiveObserver: NSObjectProtocol?
+    // Gives key back to the picker when the Colors panel closes.
+    private var colorPanelCloseObserver: NSObjectProtocol?
 
     func setCBViewModel(_ viewModel: CBViewModel) {
         self.cbViewModel = viewModel
@@ -114,6 +116,14 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
     /// The Touch ID / password prompt is up (asked by the picker's panel).
     var isVaultAuthenticating: Bool {
         vaultManager?.isAuthenticating == true
+    }
+
+    /// A window outside the picker is in use on its behalf: the Touch ID /
+    /// password prompt, or the Colors panel of the Passwords editor's color
+    /// well. Losing focus, outside clicks (the panel's eyedropper clicks in
+    /// other apps) and Esc then don't close the picker.
+    private var keepsPickerOpen: Bool {
+        isVaultAuthenticating || NSColorPanel.isOpen
     }
 
     func setMenuBarRefreshCallback(_ callback: @escaping () -> Void) {
@@ -161,6 +171,9 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
         //    if the user opted in via the Pins setting.
         //  - The Settings window is never auto-hidden, so opening Settings from
         //    the picker doesn't make it vanish.
+        // A Colors panel left open elsewhere (Settings) would keep the
+        // picker from closing, and it points at another color well.
+        NSColorPanel.closeIfOpen()
         if settingsManager?.closeOtherWindowsOnQuickPicker ?? true {
             let dismissPins = settingsManager?.pinQuickPickerDismissesPins ?? false
             for window in NSApp.windows {
@@ -302,12 +315,15 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
         setupKeyMonitoring()
         setupLocalKeyMonitoring()
         setupResignActiveObserver()
+        setupColorPanelCloseObserver()
     }
 
     func hideQuickPicker() {
         pendingQLDismiss?.cancel()
         pendingQLDismiss = nil
         removeResignActiveObserver()
+        removeColorPanelCloseObserver()
+        NSColorPanel.closeIfOpen()
         hidePreviewPanel()
         removeEventMonitoring()
         removeKeyMonitoring()
@@ -380,13 +396,15 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
 
         switch mode {
         case .native:
-            guard quickLookCoordinator.prepareItem(item) else { return }
+            guard quickLookCoordinator.prepareItem(
+                item, formatted: settingsManager?.quickPickerPreviewsFormatting ?? true) else { return }
             quickLookCoordinator.showPreview()
         case .custom:
             customPreviewManager.allowsExpanding = false
             let triggerKey = settingsManager?.quickLookTriggerKey ?? .space
             customPreviewManager.triggerKeyHint = triggerKey == .space ? "⎵ to close" : "→ to close"
-            customPreviewManager.showPreview(for: item, relativeTo: window)
+            customPreviewManager.showPreview(
+                for: item, formatted: settingsManager?.quickPickerPreviewsFormatting ?? true, relativeTo: window)
         case .disabled:
             break
         }
@@ -568,8 +586,9 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
                 return
             }
 
-            // Nor for clicks on the Touch ID / password prompt.
-            if self.vaultManager?.isAuthenticating == true {
+            // Nor for clicks on the Touch ID / password prompt or while the
+            // Colors panel is up (its eyedropper clicks other apps).
+            if self.keepsPickerOpen {
                 return
             }
 
@@ -615,7 +634,7 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
                 window.isVisible,
                 event.keyCode == 53,  // Only handle escape key
                 // Esc in the Touch ID prompt cancels only the prompt.
-                self.vaultManager?.isAuthenticating != true
+                !self.keepsPickerOpen
             else { return }
 
             self.hideQuickPicker()
@@ -689,10 +708,13 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
                         guard let self = self, self.window?.isVisible == true else { return }
                         // The Touch ID / password prompt is another process:
                         // the picker waits for it.
-                        if self.vaultManager?.isAuthenticating == true { return }
-                        // Delay slightly so "Open with" button action fires and temp files survive
+                        if self.isVaultAuthenticating { return }
+                        // Delay slightly so "Open with" button action fires and temp files survive.
+                        // Checked then, not now: the Colors panel hides once
+                        // the app is really inactive (another app was
+                        // clicked), and the picker closes with it.
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                            guard self.vaultManager?.isAuthenticating != true else { return }
+                            guard !self.keepsPickerOpen else { return }
                             self.hideQuickPicker()
                         }
                     }
@@ -705,6 +727,33 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
         if let observer = resignActiveObserver {
             NotificationCenter.default.removeObserver(observer)
             resignActiveObserver = nil
+        }
+    }
+
+    // MARK: - Colors panel
+
+    /// When the Colors panel closes, the picker takes key back (and the app
+    /// activation, if the eyedropper lent it to another app). The cursor
+    /// stays where it was: the editor's field, not the search.
+    private func setupColorPanelCloseObserver() {
+        removeColorPanelCloseObserver()
+        // object: nil, so observing doesn't create the shared panel.
+        colorPanelCloseObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard note.object is NSColorPanel else { return }
+            MainActor.assumeIsolated {
+                guard let window = self?.window, window.isVisible else { return }
+                NSApp.activate(ignoringOtherApps: true)
+                DispatchQueue.main.async { window.makeKey() }
+            }
+        }
+    }
+
+    private func removeColorPanelCloseObserver() {
+        if let observer = colorPanelCloseObserver {
+            NotificationCenter.default.removeObserver(observer)
+            colorPanelCloseObserver = nil
         }
     }
 

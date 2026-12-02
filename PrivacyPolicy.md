@@ -29,7 +29,7 @@ If an error occurs while using the Service, Apple may collect data and informati
 
 ## Local Data Storage
 The `Stone Clipboarder` app stores clipboard history locally on your device using SwiftData. This includes:
-- Text content you copy to your clipboard
+- Text content you copy to your clipboard, with its formatting (RTF and HTML) when "Keep text formatting" is on
 - Timestamps of when items were copied
 - User preferences and settings
 

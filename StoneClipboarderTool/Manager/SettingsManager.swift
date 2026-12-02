@@ -106,6 +106,44 @@ final class SettingsManager: ObservableObject {
         }
     }
 
+    /// Save the RTF / HTML formatting of copied text and paste it back.
+    /// Off: nothing new is saved and every paste is plain text.
+    @Published var keepTextFormatting: Bool {
+        didSet { defaults.set(keepTextFormatting, forKey: "keepTextFormatting") }
+    }
+
+    /// The same text copied with other formatting becomes its own item
+    /// instead of updating the existing one. Needs keepTextFormatting.
+    @Published var separateFormattingVariants: Bool {
+        didSet { defaults.set(separateFormattingVariants, forKey: "separateFormattingVariants") }
+    }
+
+    /// In the Quick Picker ⏎ pastes plain text and ⇧⏎ keeps the formatting
+    /// (off: the other way round). Needs keepTextFormatting.
+    @Published var quickPickerReturnPastesPlain: Bool {
+        didSet { defaults.set(quickPickerReturnPastesPlain, forKey: "quickPickerReturnPastesPlain") }
+    }
+
+    /// How the Quick Picker previews formatted text (.rtf or .txt).
+    @Published var quickPickerFormattedTextPreview: FormattedTextPreview {
+        didSet {
+            defaults.set(quickPickerFormattedTextPreview.rawValue, forKey: "quickPickerFormattedTextPreview")
+        }
+    }
+
+    /// Quick Look and the custom preview show the formatting.
+    var quickPickerPreviewsFormatting: Bool {
+        keepTextFormatting && quickPickerFormattedTextPreview == .richText
+    }
+
+    /// Whether a Quick Picker paste writes the formatting: ⏎ (`shift`
+    /// false) or ⇧⏎ (true). Every other paste (hotkeys, menu bar, main
+    /// window) follows keepTextFormatting alone.
+    func quickPickerPastesFormatting(shift: Bool) -> Bool {
+        guard keepTextFormatting else { return false }
+        return shift == quickPickerReturnPastesPlain
+    }
+
     @Published var enableAppExclusion: Bool {
         didSet {
             defaults.set(enableAppExclusion, forKey: "enableAppExclusion")
@@ -490,6 +528,11 @@ final class SettingsManager: ObservableObject {
         self.showMainWindow = defaults.bool(forKey: "showMainWindow")
         self.confirmQuitOnCmdQ = defaults.object(forKey: "confirmQuitOnCmdQ") as? Bool ?? false
         self.closeOtherWindowsOnQuickPicker = defaults.object(forKey: "closeOtherWindowsOnQuickPicker") as? Bool ?? true
+        self.keepTextFormatting = defaults.object(forKey: "keepTextFormatting") as? Bool ?? true
+        self.separateFormattingVariants = defaults.object(forKey: "separateFormattingVariants") as? Bool ?? false
+        self.quickPickerReturnPastesPlain = defaults.object(forKey: "quickPickerReturnPastesPlain") as? Bool ?? false
+        self.quickPickerFormattedTextPreview = defaults.string(forKey: "quickPickerFormattedTextPreview")
+            .flatMap(FormattedTextPreview.init(rawValue:)) ?? .richText
         self.maxLastItems = defaults.object(forKey: "maxLastItems") as? Int ?? 10
         self.maxFavoriteItems =
             defaults.object(forKey: "maxFavoriteItems") as? Int ?? 10

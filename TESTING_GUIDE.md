@@ -28,6 +28,25 @@ hand with this list.
 - [ ] Re-copying something already in the history, even an old item far
       down the list, moves that item to the top instead of adding a second
       one.
+- [ ] Keep text formatting (Settings → General, on by default): copy
+      bold / italic / colored text from TextEdit, Pages, Notes, Safari and
+      Chrome. The row shows the "textformat" badge; ⏎ in the Quick Picker
+      pastes it formatted into TextEdit (rich), Pages, Notes, Mail and a
+      web editor, and as plain text into Terminal. ⇧⏎ pastes plain text
+      (also with the cursor in the search field);
+      "Return pastes plain text" (Settings → Quick Picker) swaps them.
+      "Formatted text previews as" Plain text: Quick Look, the custom
+      preview and Quick Look's "Open with" get .txt.
+      Hotkeys and the menu bar paste formatted. Switched off: no badge,
+      every paste is plain.
+- [ ] The same text copied again with other formatting updates the item
+      (the latest wins, a plain copy drops it); with "Keep each formatting
+      as its own item" each formatting is a separate item.
+- [ ] Formatted text: the detail pane, the custom preview and Quick Look
+      show the formatting (readable in Dark Mode); Open in TextEdit and
+      Save to File give an .rtf. Editing the text warns and saves plain
+      text. A pin of it copies formatted until its text is edited. Moving
+      it to Passwords keeps only the text.
 - [ ] Pause (menu bar → pause timer): nothing is captured until it ends or
       you resume; the menu bar icon changes while paused.
 - [ ] Excluded apps (Settings → Excluded Apps): nothing copied in an
@@ -95,9 +114,16 @@ all pins.
       save the joined text as a new item); mixed items paste one by one.
 - [ ] ⌥⏎ on an image pastes its recognized text (OCR).
 - [ ] ⌘⇧⏎ types text out key by key; Esc stops it. Try a terminal, a
-      remote desktop, and a Ukrainian keyboard layout: Latin letters,
-      capitals and !@# arrive correctly. The typed item moves to the top of
-      the history, but the pasteboard keeps what it had.
+      remote desktop, a vSphere web console in Safari and in Chrome, and a
+      Ukrainian keyboard layout: Latin letters, capitals and !@# arrive
+      correctly. The typed item moves to the top of the history, but the
+      pasteboard keeps what it had.
+- [ ] vSphere web console in Safari: open the picker with its shortcut
+      over the console, type out with ⌘⇧⏎, then type by hand: both reach
+      the console (the shortcut's ⌃⌥ isn't left held there).
+- [ ] Pasting into a Windows remote desktop (Windows App): ⏎ in the
+      Quick Picker, ⌃⌥1 and ⌃⇧1 paste the text in Windows, not a "v".
+      Also when the hotkey's keys are released slowly.
 - [ ] ⌘⌥⇧⏎ types out the text on the clipboard now (e.g. copied from a
       password manager or an excluded app), whatever row is selected; with
       no text on the clipboard it beeps and the picker stays open.
@@ -177,6 +203,14 @@ all pins.
 - [ ] ⌥E on an entry: the icon button opens SF Symbols / emoji, the color
       well changes the color, Default goes back; the row shows it after ⏎
       and after a relaunch. Entries from before keep the type's icon.
+- [ ] The color well opens the Colors panel and the picker stays open:
+      drag in the wheel, use the eyedropper on another app, type a hex
+      value and ⏎ (the editor doesn't save), Esc in the panel (closes only
+      the panel). Closing the panel gives the editor its keys back; ⏎
+      saves the color. Closing the editor or the picker closes the panel.
+      A click in another app closes the picker and the panel (also while
+      the panel is open), and the panel doesn't come back when the picker
+      opens again.
 - [ ] ⌥E on an entry: rename, ⌥↑/⌥↓ reorder, ⌃⌥⌫ (or ⌃⌥⌦; also straight from the list) asks, ⏎ deletes, Esc keeps it; pressing it twice only asks again, ⌥⌫ deletes a word of the title. ⌥L locks.
 - [ ] Locking the screen (⌃⌘Q), sleep and the screen saver lock the tab.
       Reopening the picker within the relock time (default 1 h after the

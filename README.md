@@ -49,22 +49,21 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 
 ## Features
 
-### 🆕 New in Version 1.11.1
-- **🪟 Live Text in Image Pins**: The button at the bottom right lets you select the text in a pinned image, copy it with ⌘C or translate it
-- **⌨️ ⌃1…⌃9 Paste**: In the Quick Picker ⌃ and a number pastes that row at once; on Favs and Passwords ⌃9 pastes the last one. Hold ⌘ or ⌃ to see the numbers
-- **✨ Type Out the Clipboard**: ⌘⌥⇧↩ types out whatever is on the clipboard right now, such as a password from your password manager, without saving it
-- **⌨️ Type-Out Moves Up**: ⌘⇧↩ moves the typed item to the top of the history and leaves the clipboard as it was
-- **⌨️ Lists Go Round**: ↑ and ↓ go round the Favs and Passwords lists
-- **🎨 Lost Focus Shows**: When typing stops reaching the Quick Picker search, an orange frame says so; ⇥ or a click brings the cursor back
-- **🎨 Smooth Pin Zoom**: Image pins zoom smoothly, with ⌘+ / ⌘− / ⌘0, a two-finger double-tap and a zoom badge
-- **🛠️ Copy a Selection**: ⌘C in a text pin copies the selected text instead of the whole pin
-- **🐛 Pins Let Go**: Closed pins no longer stay in memory
+### 🆕 New in Version 1.11.2
+- **🪟 Keep Text Formatting**: Bold, fonts, colors and links copied from Pages, Notes, Mail, Word or a browser are saved and pasted back. Fields that take only plain text still get plain text. On by default in Settings → General; off pastes plain text as before
+- **⌨️ Paste Without Formatting**: ⇧↩ in the Quick Picker pastes without the formatting; "Return pastes plain text" in Settings → Quick Picker swaps ↩ and ⇧↩
+- **✨ Formatted Previews**: Formatted text has a badge in the lists, shows its formatting in the main window, Quick Look and the preview (or as plain text, Settings → Quick Picker), and opens or saves as an .rtf file
+- **✨ Formatting Variants**: "Keep each formatting as its own item" (Settings → General) keeps the same text copied with other formatting as a separate item
+- **🛠️ Remote Desktop Paste**: Pasting into a Windows remote desktop (Windows App) pastes instead of typing a "v"
+- **⌨️ Steadier Type-Out**: Type-out and paste first release the Quick Picker shortcut's keys in the target app and hold each key briefly, for remote desktops and web consoles
+- **🐛 Icon Color**: Choosing a Passwords entry's icon color no longer closes the Quick Picker
 
 **📖 [See the full changelog →](https://foxfollow.github.io/Stone-Clipboarder-Tool/version-history.html)**
 
 ### Core Features
 - **Automatic Clipboard Monitoring**: Captures everything you copy while the app is running
 - **Clipboard Capture Modes**: Choose to capture only text, only images, or both (useful for Microsoft Word text-only paste)
+- **Keep Text Formatting**: Bold, fonts, colors and links copied from Pages, Notes, Mail or a browser are saved and pasted back (on by default; off pastes plain text). ⇧Return in the Quick Picker pastes plain text, or the other way round if you prefer
 - **OCR Text Recognition**: Extract text from images using Apple Vision framework (Added in v1.2.0)
 - **Combined Clipboard Items**: Save text and image as a single item (BETA - Added in v1.2.0)
 - **Global Hotkeys**: System-wide keyboard shortcuts for instant clipboard access (⌃⌥1-0, ⌃⇧1-0, ⌃⌥L locks Passwords)

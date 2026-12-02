@@ -388,7 +388,9 @@ struct QuickPickerView: View {
                 if keyPress.modifiers.contains(.option) {
                     performOptionReturn()
                 } else {
-                    performAction()
+                    // ⇧⏎ pastes the other way: plain text instead of
+                    // formatted (or formatted, when ⏎ is set to plain).
+                    performAction(shift: keyPress.modifiers.contains(.shift))
                 }
                 return .handled
             }
@@ -584,6 +586,7 @@ struct QuickPickerView: View {
                 showLanguage: showsLanguageBadge,
                 showBadges: settingsManager?.showRowBadges ?? true,
                 showImageText: settingsManager?.showImageTextInRows ?? true,
+                showFormatting: settingsManager?.keepTextFormatting ?? true,
                 pasteNumber: { [activeTab, heldHint] index, count in
                     heldHint == .control ? activeTab.pasteNumber(forRow: index, count: count) : nil
                 }
@@ -614,7 +617,11 @@ struct QuickPickerView: View {
         }
         .onChange(of: isSearchFocused) { _, _ in scheduleInputLostCheck() }
         .onChange(of: itemEditor == nil) { _, _ in scheduleInputLostCheck() }
-        .onChange(of: vaultEditor == nil) { _, _ in scheduleInputLostCheck() }
+        .onChange(of: vaultEditor == nil) { _, closed in
+            scheduleInputLostCheck()
+            // The editor's color well is gone; so is the panel it opened.
+            if closed { NSColorPanel.closeIfOpen() }
+        }
         .clipped()
         .onAppear {
             // The picker opens on the first tab of the user's order (or the
@@ -664,6 +671,11 @@ struct QuickPickerView: View {
             // submits the field and onSubmit pastes the image instead of OCR.
             tabInterceptor.onOptionReturn = {
                 performOptionReturn()
+            }
+            // ⇧⏎ likewise: the field editor submits it as a plain ⏎, and
+            // onSubmit can't tell the paste to go the other way.
+            tabInterceptor.onShiftReturn = {
+                performAction(shift: true)
             }
             tabInterceptor.onOptionArrow = { step, extending in
                 moveChipSelection(by: step, extending: extending)
@@ -847,9 +859,15 @@ struct QuickPickerView: View {
         vaultHitIndex = nil
         selectionAnchor = nil
         selectedIndex = index
-        guard viewModel.copyAndUpdateItem(items[index]) else { return }
+        guard viewModel.copyAndUpdateItem(items[index], formatted: pastesFormatting()) else { return }
         onClose()
         PasteSimulator.paste()
+    }
+
+    /// Whether a paste keeps the text's formatting: ⏎ (and clicks, ⌃1…⌃9)
+    /// with `shift` false, ⇧⏎ with it true.
+    private func pastesFormatting(shift: Bool = false) -> Bool {
+        settingsManager?.quickPickerPastesFormatting(shift: shift) ?? !shift
     }
 
     @ViewBuilder
@@ -1139,6 +1157,12 @@ struct QuickPickerView: View {
                     shortcutBadge("⇧↑↓", label: "Multi-select")
                 }
                 shortcutBadge("ESC", label: "Close")
+                if selectionHasFormatting {
+                    shortcutBadge("⇧⏎", label: pastesFormatting(shift: true) ? "Formatted" : "Plain")
+                        .help(pastesFormatting(shift: true)
+                              ? "Paste with the formatting (Shift-Return)"
+                              : "Paste as plain text, without the formatting (Shift-Return)")
+                }
                 if selectionIsTypeable {
                     typePasteBadge()
                 }
@@ -1460,7 +1484,7 @@ struct QuickPickerView: View {
         }
     }
 
-    private func performAction() {
+    private func performAction(shift: Bool = false) {
         if isPasswordsTab {
             performVaultAction()
             return
@@ -1469,15 +1493,16 @@ struct QuickPickerView: View {
             useVaultHit(hit, typeOut: false)
             return
         }
+        let formatted = pastesFormatting(shift: shift)
         if let range = selectedRange(), range.count > 1 {
-            performMultiPaste(range: range)
+            performMultiPaste(range: range, formatted: formatted)
             return
         }
 
         guard selectedIndex < filteredItems.count else { return }
 
         let item = filteredItems[selectedIndex]
-        guard viewModel.copyAndUpdateItem(item) else { return }
+        guard viewModel.copyAndUpdateItem(item, formatted: formatted) else { return }
 
         onClose()
         PasteSimulator.paste()
@@ -1523,7 +1548,8 @@ struct QuickPickerView: View {
     //     separate paste per item, so images come through as images and files
     //     as files. Apps that don't support a given type ignore that step.
     // Multi-OCR (⌥⏎) is handled separately in performOCRAction.
-    private func performMultiPaste(range: ClosedRange<Int>) {
+    private func performMultiPaste(range: ClosedRange<Int>, formatted: Bool? = nil) {
+        let formatted = formatted ?? pastesFormatting()
         let items = range.compactMap { filteredItems[safe: $0] }
         guard !items.isEmpty else { return }
 
@@ -1534,11 +1560,15 @@ struct QuickPickerView: View {
 
         if allTextLike {
             let joined = items.compactMap { $0.content }.joined(separator: "\n")
+            // One RTF document keeps each item's formatting.
+            let rich = formatted
+                ? RichText.joined(items.map { (text: $0.content ?? "", rich: $0.richText) })
+                : nil
             items.forEach { viewModel.markItemAccessed($0) }
 
             // Through ClipboardManager, so the monitor doesn't save the joined
             // text as yet another history item.
-            viewModel.getClipboardManager().copyToClipboard(joined)
+            viewModel.getClipboardManager().copyToClipboard(joined, rich: rich)
 
             onClose()
             PasteSimulator.paste()
@@ -1547,27 +1577,20 @@ struct QuickPickerView: View {
             onClose()
             // One Accessibility alert up front rather than one per item.
             guard PasteSimulator.ensureAccessibility() else { return }
-            // Let focus return to the previously-active window first, then
-            // start the sequential paste chain.
-            DispatchQueue.main.asyncAfter(deadline: .now() + PasteSimulator.defaultDelay) {
-                pasteSequentially(items, at: 0)
-            }
+            pasteSequentially(items, formatted: formatted)
         }
     }
 
-    // Per-step timing matches the single-item path (~0.05s between copy and
-    // ⌘V) plus a 0.25s gap between items so the receiving app finishes
-    // handling one paste before the next clipboard write.
-    private func pasteSequentially(_ items: [CBItem], at index: Int) {
-        guard index < items.count else { return }
-        let item = items[index]
-        viewModel.copyAndUpdateItem(item)
-        PasteSimulator.paste(after: 0.05)
-
-        let next = index + 1
-        guard next < items.count else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            pasteSequentially(items, at: next)
+    /// Queues one paste per item. Each item is written only after the
+    /// previous ⌘V was posted (which waits for ⇧ of ⇧⏎ to be let go), then
+    /// 0.3 s later, so the receiving app has read the pasteboard before it
+    /// changes. The first waits for focus to return to that app.
+    private func pasteSequentially(_ items: [CBItem], formatted: Bool) {
+        let viewModel = viewModel
+        for (index, item) in items.enumerated() {
+            PasteSimulator.paste(after: index == 0 ? PasteSimulator.defaultDelay : 0.3) {
+                item.isAlive && viewModel.copyAndUpdateItem(item, formatted: formatted)
+            }
         }
     }
 
@@ -1781,6 +1804,21 @@ struct QuickPickerView: View {
         }
         guard let item = filteredItems[safe: selectedIndex] else { return false }
         return isTextLikeWithContent(item)
+    }
+
+    /// The selection holds formatted text and formatting is kept: ⇧⏎ then
+    /// pastes differently from ⏎. One row reads only the inline flag; a
+    /// range is joined as RTF, so only RTF counts there (HTML-only items,
+    /// as Chrome copies them, paste plain either way).
+    private var selectionHasFormatting: Bool {
+        guard settingsManager?.keepTextFormatting ?? true else { return false }
+        if let range = selectedRange(), range.count > 1 {
+            return range.contains { index in
+                guard let item = filteredItems[safe: index], item.hasFormatting else { return false }
+                return item.rtfData != nil
+            }
+        }
+        return filteredItems[safe: selectedIndex]?.hasFormatting == true
     }
 
     private func isTextLikeWithContent(_ item: CBItem) -> Bool {
@@ -2196,6 +2234,8 @@ final class TabKeyInterceptor: ObservableObject {
     // ⌥⏎ OCR paste. The search field's editor would otherwise turn it into a
     // submit (plain paste) before SwiftUI's .onKeyPress sees it.
     var onOptionReturn: (() -> Void)?
+    /// ⇧⏎ alone: paste the other way (plain / formatted).
+    var onShiftReturn: (() -> Void)?
     // ⌥E opens the item editor. By key code: ⌥E is a dead key (´) on the US
     // layout and would start a composed character in the search field.
     var onOptionE: (() -> Void)?
@@ -2276,6 +2316,7 @@ final class TabKeyInterceptor: ObservableObject {
         onShiftTab = nil
         onOptionP = nil
         onOptionReturn = nil
+        onShiftReturn = nil
         onOptionE = nil
         onOptionArrow = nil
         hasChips = nil
@@ -2297,6 +2338,13 @@ final class TabKeyInterceptor: ObservableObject {
             DispatchQueue.main.async { [weak self] in
                 self?.onModifiersChanged?(flags)
             }
+            return event
+        }
+
+        // The monitor sees the whole app. Keys typed in the Colors panel
+        // (the Passwords editor's color well) are the panel's: Esc closes
+        // it, ⏎ confirms a hex value, ⌘1… stay out of the tabs.
+        if event.window is NSColorPanel {
             return event
         }
 
@@ -2398,6 +2446,15 @@ final class TabKeyInterceptor: ObservableObject {
                 self?.onOptionReturn?()
             }
             return nil  // swallow so the field editor doesn't submit or insert a newline
+        }
+
+        // ⇧⏎ (Shift alone; ⌘⇧⏎ type-out stays with .onKeyPress).
+        if Self.returnKeyCodes.contains(event.keyCode),
+           flags.intersection([.shift, .option, .control, .command]) == .shift {
+            DispatchQueue.main.async { [weak self] in
+                self?.onShiftReturn?()
+            }
+            return nil  // swallow so the field editor doesn't submit it as ⏎
         }
 
         guard event.keyCode == Self.tabKeyCode else { return event }

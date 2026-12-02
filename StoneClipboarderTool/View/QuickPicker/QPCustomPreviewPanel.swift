@@ -80,8 +80,22 @@ struct QPCustomPreviewPanel: View {
         }
     }
 
+    /// Characters shown at most, formatted or not.
+    private static let maxPreviewLength = 10_000
+
     @ViewBuilder
     private var textPreview: some View {
+        if let rtf = item.rtfData {
+            RichTextView(rtf: rtf, maxLength: Self.maxPreviewLength)
+                .padding(12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            plainTextPreview
+        }
+    }
+
+    @ViewBuilder
+    private var plainTextPreview: some View {
         ScrollView {
             let text = item.content ?? "No content"
             let displayText = text.count > 10_000
@@ -142,7 +156,13 @@ struct QPCustomPreviewPanel: View {
     private var combinedPreview: some View {
         ScrollView {
             VStack(spacing: 8) {
-                if let content = item.content, !content.isEmpty {
+                if let rtf = item.rtfData {
+                    RichTextView(rtf: rtf, maxLength: Self.maxPreviewLength)
+                        .frame(minHeight: 80, idealHeight: 160, maxHeight: 240)
+                        .padding(8)
+                        .background(Color(NSColor.textBackgroundColor).opacity(0.5))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                } else if let content = item.content, !content.isEmpty {
                     let displayText = content.count > 10_000
                         ? String(content.prefix(10_000)) + "\n\n... (\(content.count - 10_000) more characters)"
                         : content
@@ -196,8 +216,11 @@ struct QPPreviewContent {
     let fileData: Data?
     let fileName: String?
     let isImageFile: Bool
+    /// The text's RTF, shown formatted; nil for plain text, HTML-only
+    /// formatting (never decoded), Passwords and with formatting off.
+    let rtfData: Data?
 
-    init(item: CBItem) {
+    init(item: CBItem, formatted: Bool) {
         itemType = item.itemType
         title = item.displayTitle
         content = item.content
@@ -205,6 +228,7 @@ struct QPPreviewContent {
         fileData = item.fileData
         fileName = item.fileName
         isImageFile = item.isImageFile
+        rtfData = formatted && item.hasFormatting ? item.rtfData : nil
     }
 
     init(entry: VaultPayload) {
@@ -215,6 +239,7 @@ struct QPPreviewContent {
         fileData = entry.fileData
         fileName = entry.fileName
         isImageFile = entry.fileUTI.flatMap { UTType($0) }?.conforms(to: .image) == true
+        rtfData = nil
     }
 }
 
@@ -238,8 +263,8 @@ class QPCustomPreviewManager {
         previewWindow?.isVisible == true
     }
 
-    func showPreview(for item: CBItem, relativeTo mainWindow: NSPanel?) {
-        showPreview(content: QPPreviewContent(item: item), relativeTo: mainWindow)
+    func showPreview(for item: CBItem, formatted: Bool, relativeTo mainWindow: NSPanel?) {
+        showPreview(content: QPPreviewContent(item: item, formatted: formatted), relativeTo: mainWindow)
     }
 
     func showPreview(content: QPPreviewContent, relativeTo mainWindow: NSPanel?, expanded: Bool? = nil) {

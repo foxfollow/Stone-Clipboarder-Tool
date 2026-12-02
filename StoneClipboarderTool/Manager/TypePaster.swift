@@ -30,12 +30,16 @@ struct KeyStroke: Sendable {
     /// "1234asdf".
     static func hardwareFlags(_ flags: CGEventFlags) -> CGEventFlags {
         var result = flags
+        if flags.contains(.maskControl) { result.insert(CGEventFlags(rawValue: deviceLeftControl)) }
         if flags.contains(.maskShift) { result.insert(CGEventFlags(rawValue: deviceLeftShift)) }
+        if flags.contains(.maskCommand) { result.insert(CGEventFlags(rawValue: deviceLeftCommand)) }
         if flags.contains(.maskAlternate) { result.insert(CGEventFlags(rawValue: deviceLeftOption)) }
         return result
     }
 
+    static let deviceLeftControl: UInt64 = 0x0000_0001
     static let deviceLeftShift: UInt64 = 0x0000_0002
+    static let deviceLeftCommand: UInt64 = 0x0000_0008
     static let deviceLeftOption: UInt64 = 0x0000_0020
 }
 
@@ -219,7 +223,9 @@ final class TypePaster {
             // The trigger chord (⌘⇧Return) is usually still physically held at
             // this point; those modifiers would combine with the first
             // keystrokes (uppercase, or worse, fire shortcuts). Let go first.
-            Self.waitForModifierRelease(token: token)
+            SyntheticKeyboard.waitForModifierRelease(isCancelled: { token.isCancelled })
+            // The target app may still think the picker's shortcut is held.
+            SyntheticKeyboard.releaseModifiers(source: source, location: location)
 
             // Modifiers stay down across a run of characters that need them, the
             // way a hand does for "ABC" — fewer state changes for the far end to
@@ -235,34 +241,11 @@ final class TypePaster {
         }
     }
 
-    /// Block until the user releases every modifier, or ~1s passes.
-    nonisolated private static func waitForModifierRelease(token: CancelToken) {
-        let interesting: CGEventFlags = [.maskCommand, .maskShift, .maskAlternate, .maskControl]
-        var waitedMicroseconds = 0
-        while waitedMicroseconds < 1_000_000 {
-            if token.isCancelled { return }
-            let held = CGEventSource.flagsState(.combinedSessionState)
-            if held.intersection(interesting).isEmpty { return }
-            usleep(20_000)
-            waitedMicroseconds += 20_000
-        }
-    }
-
     /// Modifiers we synthesize, in press order (release happens in reverse).
     nonisolated private static let modifierKeys: [(mask: CGEventFlags, keyCode: CGKeyCode)] = [
         (.maskShift, CGKeyCode(kVK_Shift)),
         (.maskAlternate, CGKeyCode(kVK_Option)),
     ]
-
-    /// How long to wait after changing modifier state before sending the key.
-    ///
-    /// Not paranoia padding: a remote-desktop client forwards input to the far
-    /// end on its own thread and samples the modifier state when it dequeues the
-    /// key event. Press-and-release inside a millisecond and that sample sees
-    /// nothing held, which is why "!@#" arrived as "123" and "FGH" as "fgh". A
-    /// hand holds Shift for ~100 ms; 25 ms is enough to be observed and is only
-    /// paid when the modifier set actually changes.
-    nonisolated private static let modifierSettleMicroseconds: UInt32 = 25_000
 
     nonisolated private static func post(
         _ character: Character,
@@ -288,17 +271,11 @@ final class TypePaster {
 
         // Real key code + explicit flags: key-code readers see the right key,
         // and setting flags outright stops any still-held physical modifier
-        // from leaking into the event.
+        // from leaking into the event. The key stays down briefly (Safari's
+        // web consoles miss a press released in the same instant).
         let utf16 = stroke.overridesUnicode ? Array(String(character).utf16) : nil
-        for isDown in [true, false] {
-            guard let event = CGEvent(keyboardEventSource: source, virtualKey: stroke.keyCode, keyDown: isDown)
-            else { continue }
-            event.flags = KeyStroke.hardwareFlags(stroke.flags)
-            if let utf16 {
-                event.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: utf16)
-            }
-            event.post(tap: location)
-        }
+        SyntheticKeyboard.postKey(
+            keyCode: stroke.keyCode, flags: stroke.flags, unicode: utf16, source: source, location: location)
     }
 
     /// Bring the held modifier set to `wanted`, posting only the difference.
@@ -315,35 +292,19 @@ final class TypePaster {
         for modifier in modifierKeys.reversed()
         where held.contains(modifier.mask) && !wanted.contains(modifier.mask) {
             held.remove(modifier.mask)
-            postModifier(keyCode: modifier.keyCode, down: false, flags: held, source: source, location: location)
+            SyntheticKeyboard.postModifier(
+                keyCode: modifier.keyCode, down: false, flags: held, source: source, location: location)
         }
         for modifier in modifierKeys
         where wanted.contains(modifier.mask) && !held.contains(modifier.mask) {
             held.insert(modifier.mask)
-            postModifier(keyCode: modifier.keyCode, down: true, flags: held, source: source, location: location)
+            SyntheticKeyboard.postModifier(
+                keyCode: modifier.keyCode, down: true, flags: held, source: source, location: location)
         }
 
-        usleep(modifierSettleMicroseconds)
-    }
-
-    /// Post one modifier press or release. `flags` is the *cumulative* state
-    /// after this change, which is how the window server reports real modifier
-    /// keys — `.flagsChanged` is the event type a physical Shift produces, and
-    /// it updates the system-wide modifier state that clients poll.
-    nonisolated private static func postModifier(
-        keyCode: CGKeyCode,
-        down: Bool,
-        flags: CGEventFlags,
-        source: CGEventSource,
-        location: CGEventTapLocation
-    ) {
-        guard let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: down)
-        else { return }
-        event.type = .flagsChanged
-        // Device bits + non-coalesced, exactly what a physical left Shift /
-        // Option produces; see `KeyStroke.hardwareFlags`.
-        event.flags = KeyStroke.hardwareFlags(flags).union(.maskNonCoalesced)
-        event.post(tap: location)
+        // A client samples modifier state when it dequeues the key: change
+        // and press inside a millisecond and "!@#" arrives as "123".
+        usleep(SyntheticKeyboard.modifierSettleMicroseconds)
     }
 
     nonisolated private static func postUnicodeOnly(
@@ -351,13 +312,8 @@ final class TypePaster {
         source: CGEventSource,
         location: CGEventTapLocation
     ) {
-        let utf16 = Array(String(character).utf16)
-        for isDown in [true, false] {
-            guard let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: isDown) else { continue }
-            event.flags = []
-            event.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: utf16)
-            event.post(tap: location)
-        }
+        SyntheticKeyboard.postKey(
+            keyCode: 0, flags: [], unicode: Array(String(character).utf16), source: source, location: location)
     }
 
     /// Stop an in-flight type-out (no-op if idle).

@@ -58,6 +58,50 @@ final class PinSourceLinkTests: XCTestCase {
         XCTAssertEqual(viewModel.existingItem(matching: pin.contentKey)?.persistentModelID, source.persistentModelID)
     }
 
+    // MARK: - Formatting variants
+
+    private func insertText(_ text: String, rich: RichText?, at seconds: TimeInterval) throws -> CBItem {
+        let item = CBItem(timestamp: Date(timeIntervalSince1970: seconds), content: text, itemType: .text)
+        item.setRichText(rich)
+        context.insert(item)
+        try context.save()
+        return item
+    }
+
+    func testPinLinksToItsOwnFormattingWhenVariantsAreKept() throws {
+        let isolated = IsolatedDefaults()
+        defer { isolated.remove() }
+        let settings = SettingsManager(defaults: isolated.defaults)
+        settings.separateFormattingVariants = true
+        viewModel.setSettingsManager(settings)
+
+        let bold = RichTextFixture.rich("Same", bold: true)
+        let boldItem = try insertText("Same", rich: bold, at: 100)
+        let plainItem = try insertText("Same", rich: nil, at: 200)  // newer
+        let pin = makePin(type: .text, content: "Same")
+        pin.setRichText(bold)
+
+        XCTAssertEqual(viewModel.sourceItem(ofPin: pin)?.persistentModelID, boldItem.persistentModelID)
+
+        settings.separateFormattingVariants = false
+        XCTAssertEqual(viewModel.sourceItem(ofPin: pin)?.persistentModelID, plainItem.persistentModelID,
+                       "one item per text: the newest")
+    }
+
+    func testPinFallsBackToTheTextWhenItsVariantIsGone() throws {
+        let isolated = IsolatedDefaults()
+        defer { isolated.remove() }
+        let settings = SettingsManager(defaults: isolated.defaults)
+        settings.separateFormattingVariants = true
+        viewModel.setSettingsManager(settings)
+
+        let plainItem = try insertText("Same", rich: nil, at: 100)
+        let pin = makePin(type: .text, content: "Same")
+        pin.setRichText(RichTextFixture.rich("Same", italic: true))
+
+        XCTAssertEqual(viewModel.sourceItem(ofPin: pin)?.persistentModelID, plainItem.persistentModelID)
+    }
+
     private func makePin(
         type: CBItemType, content: String? = nil, fileData: Data? = nil,
         fileName: String? = nil, sourceTimestamp: Date? = nil

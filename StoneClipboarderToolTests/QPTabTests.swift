@@ -126,7 +126,7 @@ final class QPPreviewContentTests: XCTestCase {
     func testHistoryItemPreview() {
         let item = CBItem(timestamp: Date(), content: "hello", itemType: .text)
         item.title = "Greeting"
-        let preview = QPPreviewContent(item: item)
+        let preview = QPPreviewContent(item: item, formatted: true)
         XCTAssertEqual(preview.content, "hello")
         XCTAssertEqual(preview.title, "Greeting")
     }

@@ -19,6 +19,7 @@ final class DemoDataTests: XCTestCase {
         XCTAssertGreaterThan(items.count, 100, "enough for realistic counts")
         XCTAssertEqual(items.filter(\.isFavorite).count, 2)
         XCTAssertTrue(items.contains { $0.displayTitle != nil })
+        XCTAssertTrue(items.contains { $0.hasFormatting && $0.rtfData != nil }, "formatted text")
         XCTAssertTrue(items.contains { $0.itemType == .file })
         XCTAssertTrue(items.contains { $0.hasCategoryKey("barcode") && $0.barcodeText != nil })
         XCTAssertTrue(items.contains { $0.hasCategoryKey("ocr") && $0.recognizedText != nil })

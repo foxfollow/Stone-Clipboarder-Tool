@@ -299,6 +299,7 @@ struct ContentView: View {
 struct DetailedCardView: View {
     @EnvironmentObject var cbViewModel: CBViewModel
     @EnvironmentObject var pinManager: PinManager
+    @EnvironmentObject var settingsManager: SettingsManager
     @Binding var editingMode: Bool
     @Binding var selectedItem: CBItem?
     var item: CBItem
@@ -318,7 +319,7 @@ struct DetailedCardView: View {
                     selectedItem = item
                 }
             } label: {
-                BarNavigationCellView(item: item)
+                BarNavigationCellView(item: item, showFormatting: settingsManager.keepTextFormatting)
             }
             .buttonStyle(.plain)
             .background(

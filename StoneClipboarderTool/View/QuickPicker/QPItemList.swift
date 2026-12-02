@@ -31,6 +31,7 @@ struct QPItemList: View {
     var showLanguage: Bool = false
     var showBadges: Bool = true
     var showImageText: Bool = true
+    var showFormatting: Bool = false
     /// The ⌃ number that pastes a row (index, row count), nil = none.
     var pasteNumber: (Int, Int) -> Int? = { _, _ in nil }
 
@@ -78,6 +79,7 @@ struct QPItemList: View {
                             showLanguage: showLanguage,
                             showBadges: showBadges,
                             showImageText: showImageText,
+                            showFormatting: showFormatting,
                             pasteNumber: pasteNumber(index, filteredItems.count)
                         )
                             .id(item.id)

@@ -9,6 +9,8 @@ import SwiftUI
 
 struct MenuBarItemView: View {
     let item: CBItem
+    /// Mark formatted text (Keep text formatting is on).
+    var showFormatting: Bool = false
 
     private var contentPreview: String {
         let display = item.displayContent
@@ -49,6 +51,9 @@ struct MenuBarItemView: View {
 
             Spacer()
 
+            if showFormatting && item.hasFormatting {
+                FormattedTextBadge()
+            }
             Image(systemName: item.itemType.sfSybmolName)
                 .foregroundStyle(item.itemType.sybmolColor)
                 .imageScale(.small)
