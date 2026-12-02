@@ -82,7 +82,7 @@ final class CBItem {
     // Thumbnail for memory-efficient UI display
     @Attribute(.externalStorage) var thumbnailData: Data?
 
-    // Formatting (Keep text formatting). Added in 1.12.0; optional or
+    // Formatting (Keep text formatting). Added in 1.11.2; optional or
     // defaulted, so existing stores migrate without a version bump.
     /// The RTF and HTML the source app put next to the text; see `RichText`.
     @Attribute(.externalStorage) var rtfData: Data?
