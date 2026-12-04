@@ -112,6 +112,13 @@ all pins.
 - [ ] Search finds old items; switching tabs keeps the search.
 - [ ] ⇧↑/⇧↓ multi-select: ⏎ pastes texts joined by newlines (and doesn't
       save the joined text as a new item); mixed items paste one by one.
+      Three or more different images into Claude Code (⌘V in the
+      terminal), Slack and TextEdit: each image arrives once, in order,
+      none twice. An app that takes no images just slows the run (≤3 s
+      per image).
+- [ ] With Settings open behind another app, ⏎ in the picker pastes into
+      that app, not into Settings. Opened from inside Settings, it pastes
+      into Settings (its search field).
 - [ ] ⌥⏎ on an image pastes its recognized text (OCR).
 - [ ] ⌘⇧⏎ types text out key by key; Esc stops it. Try a terminal, a
       remote desktop, a vSphere web console in Safari and in Chrome, and a
@@ -260,7 +267,16 @@ all pins.
       badges at once (no rescan); Edit changes its icon (symbol from the
       grid, a typed name, or an emoji via "Emoji & Symbols…") and color.
       Link set to "Entire text" counts only bare URLs. Reset… restores
-      the built-ins and keeps custom ones.
+      the built-ins (order too) and keeps custom ones.
+- [ ] ↑/↓ on a category (or right-click → Move to Top / Bottom) moves it
+      within its section only; the Quick Picker's chips follow the order
+      after reopening it. The order survives a relaunch.
+- [ ] Edit a built-in (Link, Code, Path…) → Detection → Regular
+      expression: the field starts with a pattern to adjust, the test
+      field says Matches / No match; after Save the row shows "Regex: …"
+      and the chip counts change within seconds (rescan). Restore Default
+      (in the editor or on right-click) brings the detector, icon and
+      color back, keeps the switch and the position.
 - [ ] Add Rule…: an invalid pattern can't be saved; the test field says
       Matches / No match. Saving №\s*\d+/\d{4} gives existing document
       numbers a chip within seconds (background rescan).
