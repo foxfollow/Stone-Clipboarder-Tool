@@ -213,6 +213,51 @@ final class ClipboardFormattingTests: XCTestCase {
         XCTAssertTrue(captured.isEmpty)
     }
 
+    // MARK: - Safari's Copy Image
+
+    /// What Safari's Copy Image writes: the picture as TIFF and as an RTFD
+    /// holding only that picture, no plain text.
+    private func copyImageLikeSafari() throws {
+        let image = try XCTUnwrap(Self.image())
+        let tiff = try XCTUnwrap(image.tiffRepresentation)
+        let wrapper = FileWrapper(regularFileWithContents: tiff)
+        wrapper.preferredFilename = "image.tiff"
+        let attachment = NSTextAttachment(fileWrapper: wrapper)
+        let string = NSAttributedString(attachment: attachment)
+        let rtfd = try XCTUnwrap(string.rtfd(from: NSRange(location: 0, length: string.length), documentAttributes: [:]))
+        pasteboard.clearContents()
+        pasteboard.declareTypes([.tiff, .rtfd], owner: nil)
+        pasteboard.setData(tiff, forType: .tiff)
+        pasteboard.setData(rtfd, forType: .rtfd)
+    }
+
+    private var capturedImageCount: Int {
+        captured.filter { if case .image = $0 { return true } else { return false } }.count
+    }
+
+    func testSafariCopyImageIsCapturedInTextOnlyMode() async throws {
+        XCTAssertEqual(settings.clipboardCaptureMode, .textOnly)
+        try copyImageLikeSafari()
+        await checkClipboard()
+        XCTAssertEqual(captured.count, 1)
+        XCTAssertEqual(capturedImageCount, 1, "the RTFD holds no text: the image is saved")
+    }
+
+    func testSafariCopyImageWithFormattingOff() async throws {
+        settings.keepTextFormatting = false
+        try copyImageLikeSafari()
+        await checkClipboard()
+        XCTAssertEqual(capturedImageCount, 1)
+    }
+
+    func testSafariCopyImageAsOneItem() async throws {
+        settings.clipboardCaptureMode = .bothAsOne
+        try copyImageLikeSafari()
+        await checkClipboard()
+        XCTAssertEqual(captured.count, 1)
+        XCTAssertEqual(capturedImageCount, 1, "no text to combine with")
+    }
+
     private static func image() -> NSImage? {
         let image = NSImage(size: NSSize(width: 4, height: 4))
         image.lockFocus()

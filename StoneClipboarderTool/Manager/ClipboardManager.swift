@@ -154,7 +154,8 @@ final class ClipboardManager: ObservableObject {
         let capturesText = kinds.contains(.text) || kinds.contains(.combined)
         let hasFormatting = pasteboard.availableType(from: [.rtf, .rtfd, .html]) != nil
         guard capturesText, keepsFormatting ? hasFormatting : (string == nil && hasRTF) else {
-            deliverCapture(kinds, text: string, rich: nil, source: source)
+            deliverCapture(Self.captureKinds(kinds, mode: captureMode, text: string, hasImage: hasImage),
+                           text: string, rich: nil, source: source)
             return
         }
 
@@ -166,7 +167,8 @@ final class ClipboardManager: ObservableObject {
             let rich = keepsFormatting ? RichText.read(from: pasteboard) : nil
             let rtf = rich?.rtf ?? (string == nil ? pasteboard.data(forType: .rtf) : nil)
             let text = Self.capturedText(string: string, rtf: rtf)
-            await self?.finishCapture(kinds, text: text, rich: rich, changeCount: changeCount, source: source)
+            let finalKinds = Self.captureKinds(kinds, mode: captureMode, text: text, hasImage: hasImage)
+            await self?.finishCapture(finalKinds, text: text, rich: rich, changeCount: changeCount, source: source)
         }
     }
 
@@ -197,10 +199,28 @@ final class ClipboardManager: ObservableObject {
     }
 
     /// The text of a copy: its plain text, or, when an app offers only RTF,
-    /// the text of the RTF. nil when empty.
+    /// the text of the RTF. nil when empty or only attachments: Safari's
+    /// Copy Image writes an RTFD holding just the picture.
     nonisolated static func capturedText(string: String?, rtf: Data?) -> String? {
-        if let string, !string.isEmpty { return string }
-        return rtf.flatMap(RichText.plainText(fromRTF:))
+        if let string, !string.isEmpty, !isOnlyAttachments(string) { return string }
+        return rtf.flatMap(RichText.plainText(fromRTF:)).flatMap { isOnlyAttachments($0) ? nil : $0 }
+    }
+
+    /// Attachment characters (U+FFFC) and white space, nothing else.
+    private nonisolated static func isOnlyAttachments(_ text: String) -> Bool {
+        text.unicodeScalars.contains("\u{FFFC}") && text.unicodeScalars.allSatisfy {
+            $0 == "\u{FFFC}" || CharacterSet.whitespacesAndNewlines.contains($0)
+        }
+    }
+
+    /// `kinds` once the text was read: RTF / RTFD that held no text is no
+    /// text, so the image is captured instead (Safari's Copy Image in
+    /// "Text only" saved nothing).
+    nonisolated static func captureKinds(
+        _ kinds: [CaptureKind], mode: ClipboardCaptureMode, text: String?, hasImage: Bool
+    ) -> [CaptureKind] {
+        guard text == nil else { return kinds }
+        return captureKinds(for: mode, hasText: false, hasImage: hasImage)
     }
 
     /// Image bytes as the source app provided them: PNG, else TIFF, else
@@ -311,11 +331,12 @@ final class ClipboardManager: ObservableObject {
         let string = pasteboard.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 }
         let hasRTF = pasteboard.availableType(from: [.rtf, .rtfd]) != nil
         let hasImage = NSImage.canInit(with: pasteboard)
-        let kinds = captureKinds(for: mode, hasText: string != nil || hasRTF, hasImage: hasImage)
-        let capturesText = kinds.contains(.text) || kinds.contains(.combined)
+        let probed = captureKinds(for: mode, hasText: string != nil || hasRTF, hasImage: hasImage)
+        let capturesText = probed.contains(.text) || probed.contains(.combined)
         let rich = capturesText && keepsFormatting ? RichText.read(from: pasteboard) : nil
         let rtf = rich?.rtf ?? (string == nil && capturesText ? pasteboard.data(forType: .rtf) : nil)
         let text = capturedText(string: string, rtf: rtf)
+        let kinds = captureKinds(probed, mode: mode, text: text, hasImage: hasImage)
         let needsImage = kinds.contains(.image) || kinds.contains(.combined)
         let image = needsImage
             ? (pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff)

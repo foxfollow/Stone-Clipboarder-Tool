@@ -54,6 +54,7 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 - **✨ Reorder Categories**: The arrows on a category (or right-click) move it within its section in Settings → Categories, and the Quick Picker's chips follow that order
 - **✨ Your Own Regex for Built-ins**: Link, Email, Phone, Address, Date, Code, JSON and Path can use your own regular expression instead of the built-in detection. Restore Default, in the editor or on right-click, brings back one category at a time
 - **✨ Alert Sounds Setting**: "Play alert sounds" in Settings → General silences the beep when a hotkey has nothing to do
+- **🛠️ Safari's Copy Image**: Copy Image in Safari is saved to the history: it was skipped when only text is captured (the default)
 - **🛠️ Several Images in a Row**: Pasting several images at once (into Claude Code, for example) no longer pastes one image twice: each waits until the app has taken the previous one
 - **🛠️ Paste with Settings Open**: With Settings open behind another app, the Quick Picker pastes into that app instead of Settings
 

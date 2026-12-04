@@ -37,4 +37,20 @@ final class ClipboardCaptureRulesTests: XCTestCase {
         XCTAssertEqual(kinds(.bothAsOne, text: true, image: false), [.text])
         XCTAssertEqual(kinds(.bothAsOne, text: false, image: true), [.image])
     }
+
+    // MARK: - After reading the text
+
+    func testTextThatIsOnlyAttachmentsIsNoText() {
+        XCTAssertNil(ClipboardManager.capturedText(string: "\u{FFFC}", rtf: nil))
+        XCTAssertNil(ClipboardManager.capturedText(string: " \u{FFFC}\n", rtf: nil))
+        XCTAssertEqual(ClipboardManager.capturedText(string: "a\u{FFFC}", rtf: nil), "a\u{FFFC}")
+        XCTAssertEqual(ClipboardManager.capturedText(string: "  ", rtf: nil), "  ", "plain spaces stay text")
+    }
+
+    func testNoTextFallsBackToTheImage() {
+        XCTAssertEqual(ClipboardManager.captureKinds([.text], mode: .textOnly, text: nil, hasImage: true), [.image])
+        XCTAssertEqual(ClipboardManager.captureKinds([.combined], mode: .bothAsOne, text: nil, hasImage: true), [.image])
+        XCTAssertEqual(ClipboardManager.captureKinds([.text], mode: .textOnly, text: nil, hasImage: false), [])
+        XCTAssertEqual(ClipboardManager.captureKinds([.text], mode: .textOnly, text: "hi", hasImage: true), [.text])
+    }
 }
