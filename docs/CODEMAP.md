@@ -110,6 +110,7 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 | PasteSimulator | ⌘V after a delay, or the Accessibility alert |
 | SyntheticKeyboard | Key events as a keyboard makes them, for PasteSimulator and TypePaster: modifiers as their own `flagsChanged` keys with device bits, a short hold per key, waiting for the shortcut's modifiers to be released. Remote desktops (Windows App) and web consoles need this. `releaseModifiers` first tells the target app every modifier is up: it saw the picker shortcut's ⌃⌥ go down, never up |
 | PasteboardFileStore | Temp files behind file items on the pasteboard |
+| PasteboardReadWatch | An image put on the pasteboard as a promise (PNG, TIFF); tells when another app read it, so a multi-paste writes the next image only then (`PasteSimulator.paste(readWatch:)`) |
 | TextRecognizer | Vision OCR |
 
 ### View/

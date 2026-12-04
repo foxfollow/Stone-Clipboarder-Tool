@@ -385,9 +385,10 @@ final class ClipboardManager: ObservableObject {
     /// Puts the item on the pasteboard, text with its formatting when
     /// `formatted` (the formatting's external storage isn't read otherwise).
     /// Returns false when it has nothing to copy (missing content or
-    /// undecodable image data).
+    /// undecodable image data). With `readWatch`, an image goes on the
+    /// pasteboard through it, so a multi-paste can wait until it was read.
     @discardableResult
-    func copyItemToClipboard(_ item: CBItem, formatted: Bool) -> Bool {
+    func copyItemToClipboard(_ item: CBItem, formatted: Bool, readWatch: PasteboardReadWatch? = nil) -> Bool {
         let rich = formatted ? item.richText : nil
         switch item.itemType {
         case .text:
@@ -395,6 +396,11 @@ final class ClipboardManager: ObservableObject {
             copyToClipboard(content, rich: rich)
             return true
         case .image:
+            if let readWatch, let data = item.imageData, readWatch.write(imageData: data, to: pasteboard) {
+                lastChangeCount = pasteboard.changeCount
+                pasteboardChangedAfterSecret()
+                return true
+            }
             guard let image = item.image else { return false }
             copyToClipboard(image)
             return true

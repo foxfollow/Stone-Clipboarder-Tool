@@ -1584,12 +1584,16 @@ struct QuickPickerView: View {
     /// Queues one paste per item. Each item is written only after the
     /// previous ⌘V was posted (which waits for ⇧ of ⇧⏎ to be let go), then
     /// 0.3 s later, so the receiving app has read the pasteboard before it
-    /// changes. The first waits for focus to return to that app.
+    /// changes. An image goes on the pasteboard as a promise and the next
+    /// item waits until the app has read it: a terminal app like Claude Code
+    /// reads it on its own, sometimes later than 0.3 s, and got the next
+    /// image twice instead. The first waits for focus to return to that app.
     private func pasteSequentially(_ items: [CBItem], formatted: Bool) {
         let viewModel = viewModel
         for (index, item) in items.enumerated() {
-            PasteSimulator.paste(after: index == 0 ? PasteSimulator.defaultDelay : 0.3) {
-                item.isAlive && viewModel.copyAndUpdateItem(item, formatted: formatted)
+            let readWatch = item.itemType == .image ? PasteboardReadWatch() : nil
+            PasteSimulator.paste(after: index == 0 ? PasteSimulator.defaultDelay : 0.3, readWatch: readWatch) {
+                item.isAlive && viewModel.copyAndUpdateItem(item, formatted: formatted, readWatch: readWatch)
             }
         }
     }

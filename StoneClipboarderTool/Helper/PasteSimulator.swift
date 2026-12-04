@@ -40,14 +40,30 @@ enum PasteSimulator {
     /// In turn with every other paste: waits `delay`, runs `write` on the
     /// main actor to put the item on the pasteboard, then posts ⌘V (⌘ as its
     /// own key, so a remote desktop pastes instead of typing "v"). Nothing
-    /// is posted when `write` returns false.
-    static func paste(after delay: TimeInterval = defaultDelay, writing write: @escaping @MainActor () -> Bool) {
+    /// is posted when `write` returns false. When `write` put an image on
+    /// the pasteboard through `readWatch`, the next paste waits until the
+    /// target app has read it (or `readTimeout` passes).
+    static func paste(
+        after delay: TimeInterval = defaultDelay,
+        readWatch: PasteboardReadWatch? = nil,
+        readTimeout: TimeInterval = 3,
+        writing write: @escaping @MainActor () -> Bool
+    ) {
         guard ensureAccessibility() else { return }
         queue.async {
             usleep(UInt32(max(0, delay) * 1_000_000))
             let wrote = DispatchQueue.main.sync { MainActor.assumeIsolated { write() } }
             guard wrote else { return }
+            guard let readWatch, readWatch.isWatching else {
+                SyntheticKeyboard.postCommandV()
+                return
+            }
+            readWatch.arm()
             SyntheticKeyboard.postCommandV()
+            if !readWatch.waitForRead(timeout: readTimeout) {
+                ErrorLogger.shared.debug("Pasted image wasn't read within \(readTimeout) s; going on",
+                                         category: "Paste")
+            }
         }
     }
 }
