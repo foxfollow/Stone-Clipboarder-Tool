@@ -499,7 +499,38 @@ final class SettingsManager: ObservableObject {
         itemCategories.removeAll { $0.id == id && $0.kind != .builtIn }
     }
 
-    /// Restores the built-ins' state, icons and colors; custom ones stay.
+    /// Moves a category `offset` places among the categories of its
+    /// Settings section (`orderGroup`); the chips follow. Clamped at the ends.
+    func moveCategory(id: String, by offset: Int) {
+        guard let category = itemCategories.first(where: { $0.id == id }) else { return }
+        let group = itemCategories.indices.filter { itemCategories[$0].orderGroup == category.orderGroup }
+        guard let position = group.firstIndex(where: { itemCategories[$0].id == id }) else { return }
+        let target = min(max(position + offset, 0), group.count - 1)
+        guard target != position else { return }
+        var members = group.map { itemCategories[$0] }
+        members.insert(members.remove(at: position), at: target)
+        var result = itemCategories
+        for (slot, member) in zip(group, members) { result[slot] = member }
+        itemCategories = result
+    }
+
+    /// Whether `moveCategory(id:by:)` would move it.
+    func canMoveCategory(id: String, by offset: Int) -> Bool {
+        guard let category = itemCategories.first(where: { $0.id == id }) else { return false }
+        let group = itemCategories.filter { $0.orderGroup == category.orderGroup }
+        guard let position = group.firstIndex(where: { $0.id == id }) else { return false }
+        return group.indices.contains(position + offset)
+    }
+
+    /// One built-in back to its icon, color, match mode and detection; it
+    /// stays where it is, on or off.
+    func restoreCategory(id: String) {
+        guard let index = itemCategories.firstIndex(where: { $0.id == id }) else { return }
+        itemCategories[index] = itemCategories[index].restoredToDefault()
+    }
+
+    /// Restores the built-ins' state, icons, colors, detection and order;
+    /// custom ones stay.
     func resetBuiltInCategories() {
         var result = ItemCategory.builtIns
         result.append(contentsOf: itemCategories.filter { $0.kind != .builtIn })

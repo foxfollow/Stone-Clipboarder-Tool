@@ -7,13 +7,17 @@ import AppKit
 import SwiftUI
 
 /// Sheet for one category: name, icon, color, and the rule (match mode,
-/// regex with a live test, or the apps of a group). Saves on "Save" only.
+/// regex with a live test, a built-in's detector or its own regex, or the
+/// apps of a group). Saves on "Save" only.
 struct CategoryEditorView: View {
     let isNew: Bool
     let onSave: (ItemCategory) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ItemCategory
+    /// A built-in uses the regex below instead of its detector. The pattern
+    /// stays in the draft while switched off, so switching back keeps it.
+    @State private var usesCustomPattern: Bool
     @State private var testText = ""
     @State private var showingAppPicker = false
 
@@ -21,6 +25,27 @@ struct CategoryEditorView: View {
         self.isNew = isNew
         self.onSave = onSave
         _draft = State(initialValue: category)
+        _usesCustomPattern = State(initialValue: category.hasCustomPattern)
+    }
+
+    private var supportsCustomPattern: Bool { draft.builtIn?.supportsCustomPattern == true }
+
+    /// What Save stores: a built-in on its detector drops the pattern, and
+    /// a match mode it can't use goes back to its default.
+    private var result: ItemCategory {
+        var result = draft
+        if draft.kind == .builtIn {
+            if !usesCustomPattern {
+                result.pattern = ""
+                result.caseSensitive = false
+            }
+            if !result.supportsMatchMode {
+                result.matchMode = result.defaultBuiltIn?.matchMode ?? .contains
+            }
+        } else {
+            result.name = trimmedName
+        }
+        return result
     }
 
     private var title: String {
@@ -36,7 +61,7 @@ struct CategoryEditorView: View {
 
     private var canSave: Bool {
         switch draft.kind {
-        case .builtIn: return true
+        case .builtIn: return !usesCustomPattern || patternIsValid
         case .regex: return !trimmedName.isEmpty && patternIsValid
         case .apps: return !trimmedName.isEmpty && !draft.appBundleIDs.isEmpty
         }
@@ -66,7 +91,11 @@ struct CategoryEditorView: View {
                     CategoryIconPicker(icon: $draft.icon, color: draft.color)
                 }
 
-                if draft.supportsMatchMode {
+                if supportsCustomPattern {
+                    detectionSection
+                }
+
+                if result.supportsMatchMode {
                     Section("Match") {
                         Picker("Match", selection: $draft.matchMode) {
                             ForEach(ItemCategory.MatchMode.allCases) { Text($0.displayName).tag($0) }
@@ -92,12 +121,18 @@ struct CategoryEditorView: View {
             .formStyle(.grouped)
 
             HStack {
+                if draft.kind == .builtIn {
+                    Button("Restore Default") {
+                        draft = draft.restoredToDefault()
+                        usesCustomPattern = false
+                    }
+                    .disabled(!result.differsFromDefault)
+                    .help("Back to the icon, color, match mode and detection it ships with")
+                }
                 Spacer()
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button("Save") {
-                    var result = draft
-                    result.name = draft.kind == .builtIn ? draft.name : trimmedName
                     onSave(result)
                     dismiss()
                 }
@@ -106,7 +141,7 @@ struct CategoryEditorView: View {
             }
             .padding()
         }
-        .frame(width: 480, height: draft.kind == .builtIn ? 520 : 640)
+        .frame(width: 480, height: draft.kind == .builtIn && !supportsCustomPattern ? 520 : 640)
         .sheet(isPresented: $showingAppPicker) {
             AppPickerView(
                 labels: .appGroup,
@@ -121,8 +156,61 @@ struct CategoryEditorView: View {
         }
     }
 
+    /// A built-in's detector, or a regex of the user's own in its place.
+    private var detectionSection: some View {
+        Section("Detection") {
+            Picker("Detection", selection: Binding(
+                get: { usesCustomPattern },
+                set: { custom in
+                    usesCustomPattern = custom
+                    if custom, draft.pattern.isEmpty {
+                        draft.pattern = draft.builtIn?.starterPattern ?? ""
+                    }
+                }
+            )) {
+                Text("Built-in").tag(false)
+                Text("Regular expression").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            if usesCustomPattern {
+                regexFields
+                Text("Replaces the built-in detection: only this pattern puts items here. Restore Default brings the built-in back.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(Self.detectionNote(draft.builtIn))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// How a built-in finds its items.
+    static func detectionNote(_ builtIn: ItemCategory.BuiltIn?) -> String {
+        switch builtIn {
+        case .link, .email, .phone, .address, .date:
+            return "Found by Apple's data detectors, on this Mac, in any language. There is no pattern to edit: switch to Regular expression to use your own instead."
+        case .code:
+            return "Found by how its lines start and end (func, let, def, ;, {, =>…) and by shell commands. Switch to Regular expression to use your own instead."
+        case .json:
+            return "Text that parses as a JSON object or array. Switch to Regular expression to use your own instead."
+        case .path:
+            return "Found by a built-in pattern for /Users/…, ~/…, file:/// and C:\\… paths. Switch to Regular expression to start from it."
+        default:
+            return ""
+        }
+    }
+
     private var regexSection: some View {
         Section("Regular expression") {
+            regexFields
+        }
+    }
+
+    @ViewBuilder
+    private var regexFields: some View {
+        Group {
             TextField("Pattern, e.g. №\\s*\\d+/\\d{4}", text: $draft.pattern)
                 .font(.system(.body, design: .monospaced))
                 .autocorrectionDisabled()
@@ -149,9 +237,10 @@ struct CategoryEditorView: View {
 
     /// The test text through the same classifier the history uses.
     private var testMatches: Bool {
-        guard let rule = draft.regexRule else { return false }
-        let result = ContentClassifier.classify(testText, ruleset: .init(rules: [rule]))
-        return result.keys.contains(draft.storedKey)
+        let category = result
+        guard let rule = category.regexRule else { return false }
+        let classified = ContentClassifier.classify(testText, ruleset: .init(rules: [rule]))
+        return classified.keys.contains(category.storedKey)
     }
 
     private var appsSection: some View {

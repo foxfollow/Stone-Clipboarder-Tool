@@ -37,7 +37,7 @@ struct CategoriesSettingsView: View {
                     .settingsAnchor("categories.showBar")
                 Toggle("Show category, language and app icons on rows", isOn: $settingsManager.showRowBadges)
                     .settingsAnchor("categories.rowBadges")
-                Text("Chips under the tabs filter the list; ⌥← and ⌥→ switch between them. In the search field, is:link, app:Safari and lang:uk filter too, and combine with text.")
+                Text("Chips under the tabs filter the list; ⌥← and ⌥→ switch between them. In the search field, is:link, app:Safari and lang:uk filter too, and combine with text. The arrows on a category move its chip; built-ins come first, then your rules and app groups.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -168,7 +168,7 @@ struct CategoriesSettingsView: View {
             Button("Reset", role: .destructive) { settingsManager.resetBuiltInCategories() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Turns every built-in category back on with its original icon, color and match mode. Custom rules and app groups stay.")
+            Text("Turns every built-in category back on with its original icon, color, match mode, detection and order. Custom rules and app groups stay. To restore just one, right-click it.")
         }
     }
 
@@ -210,7 +210,19 @@ struct CategoriesSettingsView: View {
                 settingsManager.saveCategory(updated)
             },
             onEdit: { editing = Editing(category: category, isNew: false) },
-            onDelete: deletable ? { pendingDelete = category } : nil
+            onDelete: deletable ? { pendingDelete = category } : nil,
+            onMoveUp: move(category, by: -1),
+            onMoveDown: move(category, by: 1),
+            onMoveToTop: move(category, by: -settingsManager.itemCategories.count),
+            onMoveToBottom: move(category, by: settingsManager.itemCategories.count),
+            onRestore: category.differsFromDefault ? { settingsManager.restoreCategory(id: category.id) } : nil
         )
+    }
+
+    /// The action moving `category` within its section, nil when it can't.
+    private func move(_ category: ItemCategory, by offset: Int) -> (() -> Void)? {
+        let step = offset < 0 ? -1 : 1
+        guard settingsManager.canMoveCategory(id: category.id, by: step) else { return nil }
+        return { settingsManager.moveCategory(id: category.id, by: offset) }
     }
 }

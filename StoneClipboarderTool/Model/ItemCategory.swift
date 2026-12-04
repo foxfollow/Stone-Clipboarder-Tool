@@ -53,6 +53,46 @@ struct ItemCategory: Codable, Identifiable, Hashable {
             default: return false
             }
         }
+
+        /// Found in the text by a detector, which the user can swap for a
+        /// regular expression of their own. Not the language or images.
+        var supportsCustomPattern: Bool {
+            switch self {
+            case .link, .email, .phone, .address, .date, .code, .json, .path: return true
+            default: return false
+            }
+        }
+
+        /// What the editor fills in when the user switches to their own
+        /// regular expression: a start to adjust, not what the detector does
+        /// (except for paths, which are a regex).
+        var starterPattern: String {
+            switch self {
+            case .link: return #"https?://[^\s<>"']+"#
+            case .email: return #"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#
+            case .phone: return #"\+?\d[\d\s().-]{7,}\d"#
+            case .address: return #"\b\d{1,5}\s+\w+(\s\w+)*\s+(Street|St\.?|Avenue|Ave\.?|Road|Rd\.?|Boulevard|Blvd\.?)\b"#
+            case .date: return #"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b"#
+            case .code: return #"^\s*(func|let|var|const|def|class|import|return)\s"#
+            case .json: return #"^\s*[\[{]"#
+            case .path: return ContentClassifier.pathPattern
+            default: return ""
+            }
+        }
+    }
+
+    /// Settings lists categories in these sections and moves them only
+    /// within one; the Quick Picker's chips keep the same order.
+    enum OrderGroup: Hashable {
+        case textBuiltIn, imageBuiltIn, regex, apps
+    }
+
+    var orderGroup: OrderGroup {
+        switch kind {
+        case .builtIn: return builtIn?.isImageCategory == true ? .imageBuiltIn : .textBuiltIn
+        case .regex: return .regex
+        case .apps: return .apps
+        }
     }
 
     var id: String
@@ -60,7 +100,8 @@ struct ItemCategory: Codable, Identifiable, Hashable {
     var kind: Kind
     var isEnabled: Bool = true
     var matchMode: MatchMode = .contains
-    /// Regex categories only.
+    /// A regex rule's pattern. On a built-in that `supportsCustomPattern`,
+    /// a non-empty one replaces the detector; empty = built-in detection.
     var pattern: String = ""
     var caseSensitive: Bool = false
     /// App-group categories only; `appNames` runs parallel to `appBundleIDs`.
@@ -73,18 +114,46 @@ struct ItemCategory: Codable, Identifiable, Hashable {
         kind == .builtIn ? BuiltIn(rawValue: id) : nil
     }
 
-    /// Built-ins found by a detector or path rule, and regex rules, can
-    /// require the match to cover the whole text.
+    /// A built-in whose detector the user replaced with their own regex.
+    var hasCustomPattern: Bool {
+        builtIn?.supportsCustomPattern == true && !pattern.isEmpty
+    }
+
+    /// Built-ins found by a detector or path rule, and regex rules (a
+    /// built-in's own regex too), can require the match to cover the whole
+    /// text.
     var supportsMatchMode: Bool {
         switch kind {
         case .regex: return true
         case .apps: return false
         case .builtIn:
+            if hasCustomPattern { return true }
             switch builtIn {
             case .link, .email, .phone, .address, .date, .path: return true
             default: return false
             }
         }
+    }
+
+    /// This built-in as it ships; nil for custom categories.
+    var defaultBuiltIn: ItemCategory? {
+        guard kind == .builtIn else { return nil }
+        return Self.builtIns.first { $0.id == id }
+    }
+
+    /// A built-in with another icon, color, match mode or detection than it
+    /// ships with. Turning it off doesn't count: the row's switch shows that.
+    var differsFromDefault: Bool {
+        guard let fresh = defaultBuiltIn else { return false }
+        return icon != fresh.icon || colorHex != fresh.colorHex || matchMode != fresh.matchMode
+            || pattern != fresh.pattern || caseSensitive != fresh.caseSensitive
+    }
+
+    /// The built-in as it ships, still on or off as it is now.
+    func restoredToDefault() -> ItemCategory {
+        guard var fresh = defaultBuiltIn else { return self }
+        fresh.isEnabled = isEnabled
+        return fresh
     }
 
     /// The key in `CBItem.categoryKeys` this category looks for.
@@ -117,12 +186,13 @@ struct ItemCategory: Codable, Identifiable, Hashable {
         }
     }
 
-    /// The rule handed to the classifier; nil unless this is a regex with a
-    /// valid pattern. Disabled rules still classify, so turning one on needs
-    /// no rescan.
+    /// The rule handed to the classifier; nil unless this is a regex rule,
+    /// or a built-in with its own regex, with a valid pattern. Disabled
+    /// rules still classify, so turning one on needs no rescan.
     var regexRule: ContentClassifier.RegexRule? {
-        guard kind == .regex, Self.isValidPattern(pattern) else { return nil }
-        return ContentClassifier.RegexRule(id: id, pattern: pattern, caseSensitive: caseSensitive)
+        guard kind == .regex || hasCustomPattern, Self.isValidPattern(pattern) else { return nil }
+        return ContentClassifier.RegexRule(
+            id: id, pattern: pattern, caseSensitive: caseSensitive, replacesBuiltIn: kind == .builtIn)
     }
 
     // MARK: - Color

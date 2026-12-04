@@ -175,6 +175,37 @@ final class ContentClassifierTests: XCTestCase {
         XCTAssertFalse(keys(longLink).contains("link.full"))
     }
 
+    // MARK: - A built-in's own regex
+
+    func testOwnRegexReplacesTheDetector() {
+        let link = ContentClassifier.RegexRule(id: "link", pattern: #"intranet/\S+"#, caseSensitive: false,
+                                               replacesBuiltIn: true)
+        XCTAssertTrue(keys("see https://example.com").contains("link"))
+        XCTAssertFalse(keys("see https://example.com", rules: [link]).contains("link"), "the detector is off")
+        XCTAssertEqual(keys("intranet/wiki", rules: [link]).intersection(["link", "link.full"]), ["link", "link.full"])
+
+        let email = keys("mail someone@example.com", rules: [link])
+        XCTAssertTrue(email.contains("email"), "other detectors stay")
+    }
+
+    func testOwnRegexForJSONLetsCodeAndLanguageThrough() {
+        let json = ContentClassifier.RegexRule(id: "json", pattern: #"^\{"kind""#, caseSensitive: true,
+                                               replacesBuiltIn: true)
+        XCTAssertTrue(keys(#"{"a": 1}"#).contains("json"))
+        XCTAssertFalse(keys(#"{"a": 1}"#, rules: [json]).contains("json"))
+        XCTAssertTrue(keys(#"{"kind": 1}"#, rules: [json]).contains("json"))
+
+        let path = ContentClassifier.RegexRule(id: "path", pattern: "^NOPE$", caseSensitive: true,
+                                               replacesBuiltIn: true)
+        XCTAssertFalse(keys("/Users/someone/Documents", rules: [path]).contains("path"))
+    }
+
+    func testTheShippedPathPatternIsWhatPathUses() {
+        let path = ContentClassifier.RegexRule(id: "path", pattern: ContentClassifier.pathPattern,
+                                               caseSensitive: false, replacesBuiltIn: true)
+        XCTAssertTrue(keys("open ~/Downloads/a.txt now", rules: [path]).contains("path"))
+    }
+
     // MARK: - Stamp
 
     func testStampIsStableAndChangesWithRules() {
@@ -185,6 +216,9 @@ final class ContentClassifierTests: XCTestCase {
         let changed = ContentClassifier.RegexRule(id: "a", pattern: "x", caseSensitive: true)
         XCTAssertNotEqual(ContentClassifier.stamp(for: [a]), ContentClassifier.stamp(for: [changed]))
         XCTAssertNotEqual(ContentClassifier.Ruleset.empty.stamp, 0)
+        let ownLink = ContentClassifier.RegexRule(id: "link", pattern: "x", caseSensitive: false, replacesBuiltIn: true)
+        XCTAssertNotEqual(ContentClassifier.Ruleset.empty.stamp, ContentClassifier.stamp(for: [ownLink]),
+                          "a built-in's own regex rescans the history")
         XCTAssertEqual(ContentClassifier.Ruleset(rules: [a], analyzeImages: true).stamp,
                        ContentClassifier.Ruleset(rules: [a], analyzeImages: false).stamp,
                        "the image switch doesn't touch text items")

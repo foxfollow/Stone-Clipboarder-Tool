@@ -57,7 +57,8 @@ enum SettingsSearchIndex {
                 id: SettingsAnchor.category(category.id), title: category.name.isEmpty ? "Untitled" : category.name,
                 section: .categories, group: categoryGroup(for: category),
                 anchor: SettingsAnchor.category(category.id),
-                keywords: ["category", "chip", category.pattern] + category.appNames)
+                keywords: ["category", "chip", "order", "move", category.pattern] + category.appNames
+                    + (category.builtIn?.supportsCustomPattern == true ? ["regex", "detection", "restore default"] : []))
         }
         let categoriesEnd = result.lastIndex { $0.section == .categories }.map { $0 + 1 } ?? result.endIndex
         result.insert(contentsOf: categoryRows, at: categoriesEnd)
@@ -239,7 +240,7 @@ enum SettingsSearchIndex {
         entry("categories.forgetApps", "Forget Recorded Apps", .categories, "Source app",
               keywords: ["clear", "source app"]),
         entry("categories.reset", "Reset built-in categories", .categories, "Built-in: text",
-              keywords: ["restore", "defaults"]),
+              keywords: ["restore", "defaults", "order"]),
         entry("categories.analyzeImages", "Find QR codes, faces and transparency", .categories, "Built-in: images",
               keywords: ["vision", "barcode", "qr", "face"]),
         entry("categories.ocrNew", "Recognize text in new images", .categories, "Text in images (OCR)",

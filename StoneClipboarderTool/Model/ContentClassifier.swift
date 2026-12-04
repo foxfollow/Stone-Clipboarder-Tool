@@ -29,6 +29,8 @@ enum ContentClassifier {
         let id: String
         let pattern: String
         let caseSensitive: Bool
+        /// The rule of a built-in (`id` is its key): its detector is skipped.
+        var replacesBuiltIn = false
     }
 
     struct Result: Equatable {
@@ -49,12 +51,15 @@ enum ContentClassifier {
         /// classifier version or any rule changes. Never 0 (= unclassified).
         let stamp: Int
         fileprivate let compiled: [(id: String, contains: NSRegularExpression, entire: NSRegularExpression?)]
+        /// Built-in keys found by the user's regex instead of the detector.
+        fileprivate let replacedBuiltIns: Set<String>
 
         init(rules: [RegexRule], analyzeImages: Bool = true) {
             let sorted = rules.sorted { $0.id < $1.id }
             self.rules = sorted
             self.analyzeImages = analyzeImages
             self.stamp = ContentClassifier.stamp(for: sorted)
+            self.replacedBuiltIns = Set(sorted.filter(\.replacesBuiltIn).map(\.id))
             self.compiled = sorted.compactMap { rule in
                 var options: NSRegularExpression.Options = [.anchorsMatchLines]
                 if !rule.caseSensitive { options.insert(.caseInsensitive) }
@@ -106,10 +111,17 @@ enum ContentClassifier {
         var keys = Set<String>()
         // A "whole text" match is meaningless when the text was cut.
         let canBeFull = !isTruncated
+        let replaced = ruleset.replacedBuiltIns
 
         func add(_ key: String, full: Bool) {
             keys.insert(key)
             if full && canBeFull { keys.insert(fullKey(key)) }
+        }
+
+        /// A detector's find; the user's regex speaks for a replaced built-in.
+        func detected(_ builtIn: ItemCategory.BuiltIn, full: Bool) {
+            guard !replaced.contains(builtIn.rawValue) else { return }
+            add(builtIn.rawValue, full: full)
         }
 
         let range = NSRange(trimmed.startIndex..., in: trimmed)
@@ -118,30 +130,26 @@ enum ContentClassifier {
             let full = match.range == range
             switch match.resultType {
             case .link:
-                if match.url?.scheme?.lowercased() == "mailto" {
-                    add(ItemCategory.BuiltIn.email.rawValue, full: full)
-                } else {
-                    add(ItemCategory.BuiltIn.link.rawValue, full: full)
-                }
+                detected(match.url?.scheme?.lowercased() == "mailto" ? .email : .link, full: full)
             case .phoneNumber:
-                add(ItemCategory.BuiltIn.phone.rawValue, full: full)
+                detected(.phone, full: full)
             case .address:
-                add(ItemCategory.BuiltIn.address.rawValue, full: full)
+                detected(.address, full: full)
             case .date:
-                add(ItemCategory.BuiltIn.date.rawValue, full: full)
+                detected(.date, full: full)
             default:
                 break
             }
         }
 
-        let isJSON = looksLikeJSON(text)
+        let isJSON = !replaced.contains(ItemCategory.BuiltIn.json.rawValue) && looksLikeJSON(text)
         if isJSON {
             keys.insert(ItemCategory.BuiltIn.json.rawValue)
-        } else if looksLikeCode(trimmed) {
+        } else if !replaced.contains(ItemCategory.BuiltIn.code.rawValue), looksLikeCode(trimmed) {
             keys.insert(ItemCategory.BuiltIn.code.rawValue)
         }
 
-        if let pathFull = pathMatch(in: trimmed) {
+        if !replaced.contains(ItemCategory.BuiltIn.path.rawValue), let pathFull = pathMatch(in: trimmed) {
             add(ItemCategory.BuiltIn.path.rawValue, full: pathFull)
         }
 
@@ -158,7 +166,8 @@ enum ContentClassifier {
         }
 
         // Code, data and bare paths/links have no human language.
-        let isMachineText = isJSON || keys.contains(ItemCategory.BuiltIn.code.rawValue)
+        let isMachineText = keys.contains(ItemCategory.BuiltIn.json.rawValue)
+            || keys.contains(ItemCategory.BuiltIn.code.rawValue)
             || keys.contains(fullKey(ItemCategory.BuiltIn.path.rawValue))
             || keys.contains(fullKey(ItemCategory.BuiltIn.link.rawValue))
             || keys.contains(fullKey(ItemCategory.BuiltIn.email.rawValue))
@@ -257,9 +266,13 @@ enum ContentClassifier {
 
     // MARK: - Paths
 
+    /// What the Path category looks for in a text; also the starting point
+    /// of a user's own Path regex.
+    static let pathPattern =
+        #"(?:^|(?<=[\s"'(]))(?:~/|file:///|/(?:Users|Volumes|Applications|System|Library|private|tmp|var|etc|opt|usr|bin|sbin|home|dev|mnt)(?:/|$)|[A-Za-z]:\\)[^\s"')]*"#
+
     private static let pathRegex: NSRegularExpression? = try? NSRegularExpression(
-        pattern: #"(?:^|(?<=[\s"'(]))(?:~/|file:///|/(?:Users|Volumes|Applications|System|Library|private|tmp|var|etc|opt|usr|bin|sbin|home|dev|mnt)(?:/|$)|[A-Za-z]:\\)[^\s"')]*"#,
-        options: [.anchorsMatchLines])
+        pattern: pathPattern, options: [.anchorsMatchLines])
 
     private static let pathStarts = ["~/", "file:///", "/"]
 
