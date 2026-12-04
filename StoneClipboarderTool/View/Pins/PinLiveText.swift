@@ -107,8 +107,10 @@ final class PinLiveText: NSObject, ImageAnalysisOverlayViewDelegate {
         let text = overlay.selectedText
         guard !text.isEmpty else { return false }
         let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        ClipboardManager.write(to: pasteboard) {
+            pasteboard.clearContents()
+            pasteboard.setString(text, forType: .string)
+        }
         return true
     }
 

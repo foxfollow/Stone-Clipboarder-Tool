@@ -56,6 +56,7 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 - **✨ Alert Sounds Setting**: "Play alert sounds" in Settings → General silences the beep when a hotkey has nothing to do
 - **🛠️ Safari's Copy Image**: Copy Image in Safari is saved to the history: it was skipped when only text is captured (the default)
 - **🛠️ Several Images in a Row**: Pasting several images at once (into Claude Code, for example) no longer pastes one image twice: each waits until the app has taken the previous one
+- **🐛 Crash Fix**: A rare crash when the clipboard changed while the formatting of a copy was being read
 - **🛠️ Paste with Settings Open**: With Settings open behind another app, the Quick Picker pastes into that app instead of Settings
 
 **📖 [See the full changelog →](https://foxfollow.github.io/Stone-Clipboarder-Tool/version-history.html)**

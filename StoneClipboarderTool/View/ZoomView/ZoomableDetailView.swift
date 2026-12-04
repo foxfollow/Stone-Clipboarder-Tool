@@ -400,8 +400,10 @@ struct ZoomableDetailView: View {
     
     private func copyImageToClipboard(image: NSImage) {
         let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.writeObjects([image])
+        ClipboardManager.write(to: pasteboard) {
+            pasteboard.clearContents()
+            pasteboard.writeObjects([image])
+        }
     }
     
     private func saveFileToLocation() {

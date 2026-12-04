@@ -1705,8 +1705,10 @@ struct QuickPickerView: View {
                 // then saves the recognized text as a history item, honoring
                 // pause and excluded apps.
                 let pasteboard = NSPasteboard.general
-                pasteboard.clearContents()
-                pasteboard.setString(recognizedText, forType: .string)
+                ClipboardManager.write(to: pasteboard) {
+                    pasteboard.clearContents()
+                    pasteboard.setString(recognizedText, forType: .string)
+                }
                 PasteSimulator.paste()
             }
         }
@@ -1791,8 +1793,10 @@ struct QuickPickerView: View {
                 // Straight to the pasteboard on purpose, like single OCR: the
                 // monitor saves the recognized text as a history item.
                 let pb = NSPasteboard.general
-                pb.clearContents()
-                pb.setString(combined, forType: .string)
+                ClipboardManager.write(to: pb) {
+                    pb.clearContents()
+                    pb.setString(combined, forType: .string)
+                }
                 PasteSimulator.paste()
             }
         }
@@ -1868,7 +1872,9 @@ struct QuickPickerView: View {
     /// ⌘⌥⇧⏎: types out the text on the pasteboard now, once. It doesn't
     /// become a history item and isn't kept anywhere by this path.
     private func typeOutPasteboard() {
-        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else {
+        let pasteboard = NSPasteboard.general
+        guard let text = ClipboardManager.withPasteboardLock({ pasteboard.string(forType: .string) }),
+              !text.isEmpty else {
             AlertSound.beep(settingsManager)
             return
         }

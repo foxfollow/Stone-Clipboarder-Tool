@@ -133,18 +133,23 @@ final class ClipboardManager: ObservableObject {
         let source = captureSource(of: activeApp)
 
         // Files first, so a copied file isn't also captured as its path text.
-        if let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL],
-           let fileURL = urls.first,
-           fileURL.isFileURL {
+        // Read the text once; only probe for an image (no decoding) and for
+        // RTF and formatting (types only) here.
+        let (fileURL, string, hasRTF, hasImage, hasFormatting) = Self.withPasteboardLock {
+            let fileURL = (pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])?.first.flatMap {
+                $0.isFileURL ? $0 : nil
+            }
+            return (fileURL,
+                    pasteboard.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 },
+                    pasteboard.availableType(from: [.rtf, .rtfd]) != nil,
+                    NSImage.canInit(with: pasteboard),
+                    pasteboard.availableType(from: [.rtf, .rtfd, .html]) != nil)
+        }
+        if let fileURL {
             captureFile(at: fileURL, source: source)
             return
         }
 
-        // Read the text once; only probe for an image (no decoding) and for
-        // RTF (types only) here.
-        let string = pasteboard.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 }
-        let hasRTF = pasteboard.availableType(from: [.rtf, .rtfd]) != nil
-        let hasImage = NSImage.canInit(with: pasteboard)
         let captureMode = settingsManager?.clipboardCaptureMode ?? .textOnly
         let kinds = Self.captureKinds(for: captureMode, hasText: string != nil || hasRTF, hasImage: hasImage)
 
@@ -152,7 +157,6 @@ final class ClipboardManager: ObservableObject {
         // RTF also when it is the only text.
         let keepsFormatting = settingsManager?.keepTextFormatting ?? true
         let capturesText = kinds.contains(.text) || kinds.contains(.combined)
-        let hasFormatting = pasteboard.availableType(from: [.rtf, .rtfd, .html]) != nil
         guard capturesText, keepsFormatting ? hasFormatting : (string == nil && hasRTF) else {
             deliverCapture(Self.captureKinds(kinds, mode: captureMode, text: string, hasImage: hasImage),
                            text: string, rich: nil, source: source)
@@ -164,8 +168,10 @@ final class ClipboardManager: ObservableObject {
         let changeCount = pasteboard.changeCount
         nonisolated(unsafe) let pasteboard = pasteboard
         Task.detached(priority: .userInitiated) { [weak self] in
-            let rich = keepsFormatting ? RichText.read(from: pasteboard) : nil
-            let rtf = rich?.rtf ?? (string == nil ? pasteboard.data(forType: .rtf) : nil)
+            let (rich, rtf) = Self.withPasteboardLock {
+                let rich = keepsFormatting ? RichText.read(from: pasteboard) : nil
+                return (rich, rich?.rtf ?? (string == nil ? pasteboard.data(forType: .rtf) : nil))
+            }
             let text = Self.capturedText(string: string, rtf: rtf)
             let finalKinds = Self.captureKinds(kinds, mode: captureMode, text: text, hasImage: hasImage)
             await self?.finishCapture(finalKinds, text: text, rich: rich, changeCount: changeCount, source: source)
@@ -229,9 +235,51 @@ final class ClipboardManager: ObservableObject {
     /// an uncompressed TIFF many times that size, and identical copies stay
     /// byte-identical for deduplication.
     private func pasteboardImageData() -> Data? {
+        Self.withPasteboardLock { Self.imageData(on: pasteboard) }
+    }
+
+    private nonisolated static func imageData(on pasteboard: NSPasteboard) -> Data? {
         if let png = pasteboard.data(forType: .png) { return png }
         if let tiff = pasteboard.data(forType: .tiff) { return tiff }
         return NSImage(pasteboard: pasteboard)?.tiffRepresentation
+    }
+
+    // MARK: - Pasteboard across threads
+
+    /// NSPasteboard isn't thread-safe: a background read (formatting,
+    /// ⌃⌥M) that met a write on the main thread crashed in AppKit's
+    /// ownership bookkeeping. Background reads and every write the app
+    /// makes hold this lock; recursive, since writes nest.
+    nonisolated(unsafe) private static let pasteboardLock = NSRecursiveLock()
+    /// The last change each pasteboard (by name) got from this app. Under
+    /// `pasteboardLock`.
+    nonisolated(unsafe) private static var ownChangeCounts: [String: Int] = [:]
+
+    nonisolated static func withPasteboardLock<T>(_ body: () throws -> T) rethrows -> T {
+        pasteboardLock.lock()
+        defer { pasteboardLock.unlock() }
+        return try body()
+    }
+
+    /// Runs `write` under the lock and remembers the change as the app's
+    /// own. Every write to a pasteboard goes through here, also those the
+    /// monitor is meant to capture (OCR text, a pin's ⌘C). Returns the new
+    /// `changeCount`.
+    @discardableResult
+    nonisolated static func write(to pasteboard: NSPasteboard, _ write: () -> Void) -> Int {
+        withPasteboardLock {
+            write()
+            let changeCount = pasteboard.changeCount
+            ownChangeCounts[pasteboard.name.rawValue] = changeCount
+            return changeCount
+        }
+    }
+
+    /// The pasteboard holds what this app wrote last. Its data may be a
+    /// promise the main thread answers, so it is never read under the lock
+    /// off the main thread.
+    nonisolated static func holdsOwnWrite(_ pasteboard: NSPasteboard) -> Bool {
+        withPasteboardLock { ownChangeCounts[pasteboard.name.rawValue] == pasteboard.changeCount }
     }
 
     private func captureFile(at url: URL, source: CaptureSource?) {
@@ -276,7 +324,8 @@ final class ClipboardManager: ObservableObject {
     /// concealed copy is never saved. `completion` says whether anything
     /// was handed to the history.
     func captureCurrentClipboard(completion: @escaping @MainActor (Bool) -> Void = { _ in }) {
-        let types = pasteboard.types ?? []
+        let pasteboard = pasteboard
+        let types = Self.withPasteboardLock { pasteboard.types ?? [] }
         guard !types.isEmpty, !types.contains(Self.concealedType) else {
             completion(false)
             return
@@ -291,9 +340,16 @@ final class ClipboardManager: ObservableObject {
         let source = isRemote ? nil : captureSource(of: NSWorkspace.shared.frontmostApplication)
         let mode = settingsManager?.clipboardCaptureMode ?? .textOnly
         let keepsFormatting = settingsManager?.keepTextFormatting ?? true
-        nonisolated(unsafe) let pasteboard = pasteboard
-        Task.detached(priority: .userInitiated) { [weak self] in
+        // The app's own write is local, and may be a promise only the main
+        // thread answers: read it right here.
+        if Self.holdsOwnWrite(pasteboard) {
             let contents = Self.readContents(of: pasteboard, mode: mode, keepsFormatting: keepsFormatting)
+            finishRequestedCapture(contents, changeCount: changeCount, source: source, completion: completion)
+            return
+        }
+        nonisolated(unsafe) let unsafePasteboard = pasteboard
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let contents = Self.readContents(of: unsafePasteboard, mode: mode, keepsFormatting: keepsFormatting)
             await self?.finishRequestedCapture(contents, changeCount: changeCount, source: source,
                                                completion: completion)
         }
@@ -315,8 +371,14 @@ final class ClipboardManager: ObservableObject {
 
     /// Everything the capture rules take from `pasteboard`: a file (up to
     /// `maxFileSize`), else text and/or an image by `mode`. Blocking: call
-    /// off the main thread.
+    /// off the main thread unless the app wrote it. Holds the pasteboard lock.
     nonisolated static func readContents(
+        of pasteboard: NSPasteboard, mode: ClipboardCaptureMode, keepsFormatting: Bool
+    ) -> [ClipboardContent] {
+        withPasteboardLock { lockedReadContents(of: pasteboard, mode: mode, keepsFormatting: keepsFormatting) }
+    }
+
+    private nonisolated static func lockedReadContents(
         of pasteboard: NSPasteboard, mode: ClipboardCaptureMode, keepsFormatting: Bool
     ) -> [ClipboardContent] {
         if let url = (pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])?.first, url.isFileURL {
@@ -338,10 +400,7 @@ final class ClipboardManager: ObservableObject {
         let text = capturedText(string: string, rtf: rtf)
         let kinds = captureKinds(probed, mode: mode, text: text, hasImage: hasImage)
         let needsImage = kinds.contains(.image) || kinds.contains(.combined)
-        let image = needsImage
-            ? (pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff)
-                ?? NSImage(pasteboard: pasteboard)?.tiffRepresentation)
-            : nil
+        let image = needsImage ? imageData(on: pasteboard) : nil
 
         return kinds.compactMap { kind -> ClipboardContent? in
             switch kind {
@@ -356,16 +415,20 @@ final class ClipboardManager: ObservableObject {
 
     /// Puts text on the pasteboard, with its formatting when given.
     func copyToClipboard(_ text: String, rich: RichText? = nil) {
-        pasteboard.clearContents()
-        pasteboard.writeObjects([RichText.pasteboardItem(text: text, rich: rich)])
-        lastChangeCount = pasteboard.changeCount
+        let pasteboard = pasteboard
+        lastChangeCount = Self.write(to: pasteboard) {
+            pasteboard.clearContents()
+            pasteboard.writeObjects([RichText.pasteboardItem(text: text, rich: rich)])
+        }
         pasteboardChangedAfterSecret()
     }
     
     func copyToClipboard(_ image: NSImage) {
-        pasteboard.clearContents()
-        pasteboard.writeObjects([image])
-        lastChangeCount = pasteboard.changeCount
+        let pasteboard = pasteboard
+        lastChangeCount = Self.write(to: pasteboard) {
+            pasteboard.clearContents()
+            pasteboard.writeObjects([image])
+        }
         pasteboardChangedAfterSecret()
     }
     
@@ -375,9 +438,11 @@ final class ClipboardManager: ObservableObject {
     func copyFileToClipboard(data: Data, fileName: String) -> Bool {
         do {
             let fileURL = try PasteboardFileStore.write(data, fileName: fileName)
-            pasteboard.clearContents()
-            pasteboard.writeObjects([fileURL as NSURL])
-            lastChangeCount = pasteboard.changeCount
+            let pasteboard = pasteboard
+            lastChangeCount = Self.write(to: pasteboard) {
+                pasteboard.clearContents()
+                pasteboard.writeObjects([fileURL as NSURL])
+            }
             pasteboardChangedAfterSecret()
             return true
         } catch {
@@ -509,10 +574,17 @@ final class ClipboardManager: ObservableObject {
             copyToClipboard(content, rich: rich)
             return true
         case .image:
-            if let readWatch, let data = item.imageData, readWatch.write(imageData: data, to: pasteboard) {
-                lastChangeCount = pasteboard.changeCount
-                pasteboardChangedAfterSecret()
-                return true
+            if let readWatch, let data = item.imageData {
+                let pasteboard = pasteboard
+                var wrote = false
+                let changeCount = Self.write(to: pasteboard) {
+                    wrote = readWatch.write(imageData: data, to: pasteboard)
+                }
+                if wrote {
+                    lastChangeCount = changeCount
+                    pasteboardChangedAfterSecret()
+                    return true
+                }
             }
             guard let image = item.image else { return false }
             copyToClipboard(image)
@@ -530,9 +602,11 @@ final class ClipboardManager: ObservableObject {
                 objects.append(image)
             }
             guard !objects.isEmpty else { return false }
-            pasteboard.clearContents()
-            pasteboard.writeObjects(objects)
-            lastChangeCount = pasteboard.changeCount
+            let pasteboard = pasteboard
+            lastChangeCount = Self.write(to: pasteboard) {
+                pasteboard.clearContents()
+                pasteboard.writeObjects(objects)
+            }
             pasteboardChangedAfterSecret()
             return true
         }
@@ -591,16 +665,18 @@ final class ClipboardManager: ObservableObject {
         }
         guard !objects.isEmpty else { return false }
 
-        pasteboard.clearContents()
-        pasteboard.writeObjects(objects)
-        pasteboard.addTypes([Self.concealedType, Self.transientType], owner: nil)
-        pasteboard.setData(Data(), forType: Self.concealedType)
-        pasteboard.setData(Data(), forType: Self.transientType)
-        lastChangeCount = pasteboard.changeCount
-        secretChangeCount = pasteboard.changeCount
+        let pasteboard = pasteboard
+        let written = Self.write(to: pasteboard) {
+            pasteboard.clearContents()
+            pasteboard.writeObjects(objects)
+            pasteboard.addTypes([Self.concealedType, Self.transientType], owner: nil)
+            pasteboard.setData(Data(), forType: Self.concealedType)
+            pasteboard.setData(Data(), forType: Self.transientType)
+        }
+        lastChangeCount = written
+        secretChangeCount = written
 
         if seconds > 0 {
-            let written = pasteboard.changeCount
             let work = DispatchWorkItem { [weak self] in
                 MainActor.assumeIsolated {
                     self?.clearSecret(ifChangeCountIs: written)
@@ -617,8 +693,8 @@ final class ClipboardManager: ObservableObject {
     private func clearSecret(ifChangeCountIs written: Int) {
         secretClearWork = nil
         if pasteboard.changeCount == written {
-            pasteboard.clearContents()
-            lastChangeCount = pasteboard.changeCount
+            let pasteboard = pasteboard
+            lastChangeCount = Self.write(to: pasteboard) { pasteboard.clearContents() }
         }
         removeSecretFile()
     }
@@ -628,8 +704,8 @@ final class ClipboardManager: ObservableObject {
     /// still points at that file.
     func removeSecretFile(clearingPasteboard: Bool = false) {
         if clearingPasteboard, secretFileFolder != nil, pasteboard.changeCount == secretChangeCount {
-            pasteboard.clearContents()
-            lastChangeCount = pasteboard.changeCount
+            let pasteboard = pasteboard
+            lastChangeCount = Self.write(to: pasteboard) { pasteboard.clearContents() }
         }
         guard let folder = secretFileFolder else { return }
         try? FileManager.default.removeItem(at: folder)

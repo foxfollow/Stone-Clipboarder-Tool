@@ -17,6 +17,7 @@
             <li>✨ NEW: "Play alert sounds" in Settings → General silences the beep when a hotkey has nothing to do</li>
             <li>🛠️ FIXED: Copy Image in Safari is saved to the history: it was skipped when only text is captured (the default)</li>
             <li>🛠️ FIXED: Pasting several images at once (into Claude Code, for example) no longer pastes one image twice: each waits until the app has taken the previous one</li>
+            <li>🐛 FIXED: A rare crash when the clipboard changed while the formatting of a copy was being read</li>
             <li>🛠️ FIXED: With Settings open behind another app, the Quick Picker pastes into that app instead of Settings</li>
         </new>
 

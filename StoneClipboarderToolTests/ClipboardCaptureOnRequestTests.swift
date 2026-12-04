@@ -44,8 +44,10 @@ final class ClipboardCaptureOnRequestTests: XCTestCase {
 
     func testSavesTextWhilePaused() async {
         manager.pauseMonitoring(for: 60)
-        pasteboard.clearContents()
-        pasteboard.setString("copied on the phone", forType: .string)
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.setString("copied on the phone", forType: .string)
+        }
 
         let saved = await capture()
         XCTAssertTrue(saved)
@@ -57,10 +59,12 @@ final class ClipboardCaptureOnRequestTests: XCTestCase {
     }
 
     func testContentFromAnotherDeviceHasNoSourceApp() async {
-        pasteboard.clearContents()
-        pasteboard.declareTypes([.string, ClipboardManager.remoteClipboardType], owner: nil)
-        pasteboard.setString("from the phone", forType: .string)
-        pasteboard.setData(Data(), forType: ClipboardManager.remoteClipboardType)
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.declareTypes([.string, ClipboardManager.remoteClipboardType], owner: nil)
+            pasteboard.setString("from the phone", forType: .string)
+            pasteboard.setData(Data(), forType: ClipboardManager.remoteClipboardType)
+        }
 
         let saved = await capture()
         XCTAssertTrue(saved)
@@ -69,10 +73,12 @@ final class ClipboardCaptureOnRequestTests: XCTestCase {
     }
 
     func testNeverSavesConcealedContent() async {
-        pasteboard.clearContents()
-        pasteboard.declareTypes([.string, ClipboardManager.concealedType], owner: nil)
-        pasteboard.setString("hunter2", forType: .string)
-        pasteboard.setData(Data(), forType: ClipboardManager.concealedType)
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.declareTypes([.string, ClipboardManager.concealedType], owner: nil)
+            pasteboard.setString("hunter2", forType: .string)
+            pasteboard.setData(Data(), forType: ClipboardManager.concealedType)
+        }
 
         let saved = await capture()
         XCTAssertFalse(saved)
@@ -80,7 +86,9 @@ final class ClipboardCaptureOnRequestTests: XCTestCase {
     }
 
     func testEmptyClipboardSavesNothing() async {
-        pasteboard.clearContents()
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+        }
         let saved = await capture()
         XCTAssertFalse(saved)
         XCTAssertTrue(captured.isEmpty)
@@ -92,12 +100,42 @@ final class ClipboardCaptureOnRequestTests: XCTestCase {
             samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
         let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
-        pasteboard.clearContents()
-        pasteboard.setData(png, forType: .png)
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.setData(png, forType: .png)
+        }
 
         let saved = await capture()
         XCTAssertTrue(saved)
         guard case .image(let data)? = captured.first?.content else { return XCTFail("no image") }
         XCTAssertEqual(data, png)
+    }
+
+    // MARK: - The app's own writes
+
+    func testKnowsItsOwnWrites() {
+        manager.copyToClipboard("from the history")
+        XCTAssertTrue(ClipboardManager.holdsOwnWrite(pasteboard))
+
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.setString("another app", forType: .string)
+        }
+        XCTAssertFalse(ClipboardManager.holdsOwnWrite(pasteboard))
+    }
+
+    func testSavesTheAppsOwnImageWithoutHanging() async throws {
+        let image = NSImage(size: NSSize(width: 4, height: 4))
+        image.lockFocus()
+        NSColor.blue.setFill()
+        NSRect(x: 0, y: 0, width: 4, height: 4).fill()
+        image.unlockFocus()
+        settings.clipboardCaptureMode = .imageOnly
+        // NSImage is written as a promise this process answers on the main thread.
+        manager.copyToClipboard(image)
+
+        let saved = await capture()
+        XCTAssertTrue(saved)
+        guard case .image? = captured.first?.content else { return XCTFail("no image") }
     }
 }
