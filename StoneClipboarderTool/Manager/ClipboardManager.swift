@@ -166,11 +166,13 @@ final class ClipboardManager: ObservableObject {
         // Excel, Numbers and Word make the formatting of a large copy on
         // demand, tens of MB of it: read it off the main thread.
         let changeCount = pasteboard.changeCount
-        nonisolated(unsafe) let pasteboard = pasteboard
+        // A name of its own: an earlier closure in this method reads the
+        // property, and older compilers refuse a local declared after it.
+        nonisolated(unsafe) let backgroundPasteboard = pasteboard
         Task.detached(priority: .userInitiated) { [weak self] in
             let (rich, rtf) = Self.withPasteboardLock {
-                let rich = keepsFormatting ? RichText.read(from: pasteboard) : nil
-                return (rich, rich?.rtf ?? (string == nil ? pasteboard.data(forType: .rtf) : nil))
+                let rich = keepsFormatting ? RichText.read(from: backgroundPasteboard) : nil
+                return (rich, rich?.rtf ?? (string == nil ? backgroundPasteboard.data(forType: .rtf) : nil))
             }
             let text = Self.capturedText(string: string, rtf: rtf)
             let finalKinds = Self.captureKinds(kinds, mode: captureMode, text: text, hasImage: hasImage)
