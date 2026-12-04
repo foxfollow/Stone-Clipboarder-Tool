@@ -19,6 +19,7 @@
             <li>🛠️ FIXED: Pasting several images at once (into Claude Code, for example) no longer pastes one image twice: each waits until the app has taken the previous one</li>
             <li>🐛 FIXED: A rare crash when the clipboard changed while the formatting of a copy was being read</li>
             <li>🛠️ FIXED: With Settings open behind another app, the Quick Picker pastes into that app instead of Settings</li>
+            <li>⌨️ IMPROVED: While Settings are open, the app shows in the Dock and ⌘Tab, also with "Show Main Window" off, so Settings behind another app are easy to bring back. Settings you open or click while the Quick Picker is up stay in front</li>
         </new>
 
     <item>

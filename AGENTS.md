@@ -124,7 +124,9 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
 - Two SwiftData containers: clipboard history (high churn, reset if the
   store is corrupt) and settings (must survive). Passwords are a third
   store outside SwiftData: one AES-GCM sealed file per entry.
-- The Dock icon follows "Show Main Window". `applicationDidFinishLaunching`
+- The Dock icon follows "Show Main Window", and shows while a Settings
+  window is open (`SettingsWindow.activationPolicy`), so Settings behind
+  another app can be found again. `applicationDidFinishLaunching`
   re-applies the activation policy and `startGuardingActivationPolicy`
   undoes late LaunchServices resets during login-item launches. Keep both,
   or the Dock icon comes back after a restart.

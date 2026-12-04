@@ -58,6 +58,7 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 - **🛠️ Several Images in a Row**: Pasting several images at once (into Claude Code, for example) no longer pastes one image twice: each waits until the app has taken the previous one
 - **🐛 Crash Fix**: A rare crash when the clipboard changed while the formatting of a copy was being read
 - **🛠️ Paste with Settings Open**: With Settings open behind another app, the Quick Picker pastes into that app instead of Settings
+- **⌨️ Settings in the Dock**: While Settings are open, the app shows in the Dock and ⌘Tab, also with "Show Main Window" off, so Settings behind another app are easy to bring back. Settings you open or click while the Quick Picker is up stay in front
 
 **📖 [See the full changelog →](https://foxfollow.github.io/Stone-Clipboarder-Tool/version-history.html)**
 

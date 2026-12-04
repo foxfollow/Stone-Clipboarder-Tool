@@ -128,7 +128,12 @@ all pins, ⌃⌥M save the clipboard to the history.
       per image).
 - [ ] With Settings open behind another app, ⏎ in the picker pastes into
       that app, not into Settings. Opened from inside Settings, it pastes
-      into Settings (its search field).
+      into Settings (its search field). Settings behind another app, then
+      ⌃⌥Space, ⌘, (or a click on Settings): Settings stay in front.
+- [ ] "Show Main Window" off: opening Settings puts the icon in the Dock
+      and ⌘Tab; ⌘Tab and a Dock click bring Settings back (also when
+      minimized), without opening the main window; closing Settings
+      removes the icon. Still right after a restart (login item).
 - [ ] ⌥⏎ on an image pastes its recognized text (OCR).
 - [ ] ⌘⇧⏎ types text out key by key; Esc stops it. Try a terminal, a
       remote desktop, a vSphere web console in Safari and in Chrome, and a

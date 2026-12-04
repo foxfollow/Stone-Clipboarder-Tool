@@ -107,6 +107,7 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 | AlertSound | The system beep for a hotkey with nothing to do, unless "Play alert sounds" is off |
 | ExternalOpener | Temp file + open in Preview / TextEdit / the default app |
 | MainWindow | Find and bring forward the "Clipboard History" window |
+| SettingsWindow | Recognizes the Settings windows; while one is open (or minimized) the app is regular (Dock, ⌘Tab) even with "Show Main Window" off. AppDelegate watches them and sends a Dock click to Settings |
 | NSColorPanel+Open | `isOpen` / `closeIfOpen()` for the shared Colors panel without creating it |
 | PasteSimulator | ⌘V after a delay, or the Accessibility alert |
 | SyntheticKeyboard | Key events as a keyboard makes them, for PasteSimulator and TypePaster: modifiers as their own `flagsChanged` keys with device bits, a short hold per key, waiting for the shortcut's modifiers to be released. Remote desktops (Windows App) and web consoles need this. `releaseModifiers` first tells the target app every modifier is up: it saw the picker shortcut's ⌃⌥ go down, never up |
