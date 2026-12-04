@@ -80,6 +80,8 @@ all pins, ⌃⌥M save the clipboard to the history.
       already saved item moves to the top. A password copied from a
       password manager or from Passwords isn't saved (beep). Switched off
       in Settings → Hotkeys → Clipboard: ⌃⌥M does nothing.
+- [ ] Settings → General → "Play alert sounds" off: ⌃⌥M on an empty
+      clipboard and ⌘⌥⇧⏎ without text stay silent; on: both beep.
 
 - [ ] Each hotkey pastes into TextEdit, Notes and a browser field, and the
       pasted item moves to the top. Pasting an image by hotkey doesn't add

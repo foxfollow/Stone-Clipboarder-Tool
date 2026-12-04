@@ -150,6 +150,8 @@ enum SettingsSearchIndex {
         entry("general.formattingVariants", "Keep each formatting as its own item", .general, "Clipboard Behavior",
               keywords: ["rich text", "duplicate", "separate", "variants", "bold", "style"],
               note: "When Keep text formatting is on", parent: "general.keepFormatting"),
+        entry("general.alertSounds", "Play alert sounds", .general, "Clipboard Behavior",
+              keywords: ["sound", "beep", "alert", "mute", "silent", "noise"]),
         entry("general.autoCleanup", "Auto-cleanup old items", .general, "Memory Optimization",
               keywords: ["history", "limit", "delete old", "retention"]),
         entry("general.maxItems", "Keep maximum items", .general, "Memory Optimization",

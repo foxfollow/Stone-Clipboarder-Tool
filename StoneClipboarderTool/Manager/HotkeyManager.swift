@@ -340,11 +340,13 @@ class HotkeyManager: ObservableObject {
         quickPickerDelegate?.showQuickPicker()
     }
 
-    /// Saves the clipboard to the history now; a beep when there was
-    /// nothing to save (empty, a password, or no reply from the phone).
+    /// Saves the clipboard to the history now; a beep (unless switched
+    /// off) when there was nothing to save: empty, a password, or no reply
+    /// from the phone.
     private func captureClipboard() {
+        let settingsManager = settingsManager
         cbViewModel?.getClipboardManager().captureCurrentClipboard { saved in
-            if !saved { NSSound.beep() }
+            if !saved { AlertSound.beep(settingsManager) }
         }
     }
 

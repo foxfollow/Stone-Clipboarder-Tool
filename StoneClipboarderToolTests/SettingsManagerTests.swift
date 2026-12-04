@@ -143,6 +143,13 @@ final class SettingsManagerTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "QuickPickerHasValidPosition"))
     }
 
+    func testAlertSoundsAreOnUntilSwitchedOff() {
+        let settings = SettingsManager(defaults: defaults)
+        XCTAssertTrue(settings.playAlertSounds)
+        settings.playAlertSounds = false
+        XCTAssertFalse(SettingsManager(defaults: defaults).playAlertSounds)
+    }
+
     // MARK: - Categories
 
     func testCategoryDefaults() {

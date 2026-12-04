@@ -1869,7 +1869,7 @@ struct QuickPickerView: View {
     /// become a history item and isn't kept anywhere by this path.
     private func typeOutPasteboard() {
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else {
-            NSSound.beep()
+            AlertSound.beep(settingsManager)
             return
         }
         guard PasteSimulator.ensureAccessibility() else { return }

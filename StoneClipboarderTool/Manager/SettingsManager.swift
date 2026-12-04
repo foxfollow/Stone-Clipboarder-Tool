@@ -106,6 +106,12 @@ final class SettingsManager: ObservableObject {
         }
     }
 
+    /// The alert sound when a hotkey has nothing to do (⌃⌥M with nothing
+    /// to save, ⌘⌥⇧⏎ with no text). Through `AlertSound`.
+    @Published var playAlertSounds: Bool {
+        didSet { defaults.set(playAlertSounds, forKey: "playAlertSounds") }
+    }
+
     /// Save the RTF / HTML formatting of copied text and paste it back.
     /// Off: nothing new is saved and every paste is plain text.
     @Published var keepTextFormatting: Bool {
@@ -560,6 +566,7 @@ final class SettingsManager: ObservableObject {
         self.confirmQuitOnCmdQ = defaults.object(forKey: "confirmQuitOnCmdQ") as? Bool ?? false
         self.closeOtherWindowsOnQuickPicker = defaults.object(forKey: "closeOtherWindowsOnQuickPicker") as? Bool ?? true
         self.keepTextFormatting = defaults.object(forKey: "keepTextFormatting") as? Bool ?? true
+        self.playAlertSounds = defaults.object(forKey: "playAlertSounds") as? Bool ?? true
         self.separateFormattingVariants = defaults.object(forKey: "separateFormattingVariants") as? Bool ?? false
         self.quickPickerReturnPastesPlain = defaults.object(forKey: "quickPickerReturnPastesPlain") as? Bool ?? false
         self.quickPickerFormattedTextPreview = defaults.string(forKey: "quickPickerFormattedTextPreview")

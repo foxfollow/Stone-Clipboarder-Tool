@@ -104,6 +104,7 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 | AppIconCache | App icons by bundle id for source-app badges |
 | AppNotifications | Every `Notification.Name` the app posts |
 | SettingsSearchIndex | Every setting the Settings search finds (page, heading, keywords, the `.settingsAnchor` id of its row), plus each hotkey action and category; `search` ranks title matches first |
+| AlertSound | The system beep for a hotkey with nothing to do, unless "Play alert sounds" is off |
 | ExternalOpener | Temp file + open in Preview / TextEdit / the default app |
 | MainWindow | Find and bring forward the "Clipboard History" window |
 | NSColorPanel+Open | `isOpen` / `closeIfOpen()` for the shared Colors panel without creating it |

@@ -115,6 +115,14 @@ private struct ClipboardBehaviorSection: View {
             }
             .disabled(!settingsManager.keepTextFormatting)
             .settingsAnchor("general.formattingVariants")
+
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Play alert sounds", isOn: $settingsManager.playAlertSounds)
+                Text("A beep when a hotkey has nothing to do: ⌃⌥M with nothing to save, or ⌘⌥⇧⏎ with no text on the clipboard.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .settingsAnchor("general.alertSounds")
         }
     }
 }
