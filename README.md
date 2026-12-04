@@ -49,14 +49,13 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 
 ## Features
 
-### 🆕 New in Version 1.11.2
-- **🪟 Keep Text Formatting**: Bold, fonts, colors and links copied from Pages, Notes, Mail, Word or a browser are saved and pasted back. Fields that take only plain text still get plain text. On by default in Settings → General; off pastes plain text as before
-- **⌨️ Paste Without Formatting**: ⇧↩ in the Quick Picker pastes without the formatting; "Return pastes plain text" in Settings → Quick Picker swaps ↩ and ⇧↩
-- **✨ Formatted Previews**: Formatted text has a badge in the lists, shows its formatting in the main window, Quick Look and the preview (or as plain text, Settings → Quick Picker), and opens or saves as an .rtf file
-- **✨ Formatting Variants**: "Keep each formatting as its own item" (Settings → General) keeps the same text copied with other formatting as a separate item
-- **🛠️ Remote Desktop Paste**: Pasting into a Windows remote desktop (Windows App) pastes instead of typing a "v"
-- **⌨️ Steadier Type-Out**: Type-out and paste first release the Quick Picker shortcut's keys in the target app and hold each key briefly, for remote desktops and web consoles
-- **🐛 Icon Color**: Choosing a Passwords entry's icon color no longer closes the Quick Picker
+### 🆕 New in Version 1.11.3
+- **🪟 Save Clipboard to History**: ⌃⌥M saves what is on the clipboard to the history: text or a picture copied on your iPhone (Universal Clipboard), also while capture is paused. Switch it off or change it in Settings → Hotkeys
+- **✨ Reorder Categories**: The arrows on a category (or right-click) move it within its section in Settings → Categories, and the Quick Picker's chips follow that order
+- **✨ Your Own Regex for Built-ins**: Link, Email, Phone, Address, Date, Code, JSON and Path can use your own regular expression instead of the built-in detection. Restore Default, in the editor or on right-click, brings back one category at a time
+- **✨ Alert Sounds Setting**: "Play alert sounds" in Settings → General silences the beep when a hotkey has nothing to do
+- **🛠️ Several Images in a Row**: Pasting several images at once (into Claude Code, for example) no longer pastes one image twice: each waits until the app has taken the previous one
+- **🛠️ Paste with Settings Open**: With Settings open behind another app, the Quick Picker pastes into that app instead of Settings
 
 **📖 [See the full changelog →](https://foxfollow.github.io/Stone-Clipboarder-Tool/version-history.html)**
 
@@ -66,12 +65,12 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 - **Keep Text Formatting**: Bold, fonts, colors and links copied from Pages, Notes, Mail or a browser are saved and pasted back (on by default; off pastes plain text). ⇧Return in the Quick Picker pastes plain text, or the other way round if you prefer
 - **OCR Text Recognition**: Extract text from images using Apple Vision framework (Added in v1.2.0)
 - **Combined Clipboard Items**: Save text and image as a single item (BETA - Added in v1.2.0)
-- **Global Hotkeys**: System-wide keyboard shortcuts for instant clipboard access (⌃⌥1-0, ⌃⇧1-0, ⌃⌥L locks Passwords)
+- **Global Hotkeys**: System-wide keyboard shortcuts for instant clipboard access (⌃⌥1-0, ⌃⇧1-0, ⌃⌥L locks Passwords, ⌃⌥M saves the clipboard, e.g. a copy from your iPhone)
 - **Quick Picker Window**: Spotlight-like floating panel (⌃⌥Space) for fast item selection; ⌘1…⌘6 switch tabs, in an order you choose
 - **Passwords**: ⌥E then ⌥K moves an item (text, image, file) into an encrypted vault on your Mac (AES-256, key in your Keychain) and out of the history. Unlocks with Touch ID or an optional password of its own, locks with the screen, on sleep, when idle or with ⌃⌥L; pasting clears the clipboard after 30 seconds. Extra local storage, not a replacement for your password manager: it is never synced or backed up
 - **Favorites System**: Keep frequently-used items; favorites are never auto-deleted. Reorder them with ⌥E in the Quick Picker
 - **Item Titles**: Name any item (⌥E in the Quick Picker) so items that start the same way are easy to tell apart
-- **Categories**: The Quick Picker sorts items into chips: links, emails, phone numbers, addresses, dates, code, JSON, file paths, languages, text/QR codes/faces/transparency in images (Apple Vision, and the text in images is searchable), your own regex rules and groups of source apps. ⌥←/⌥→ switch chips (⇧ for several); `is:link`, `app:Safari` and `lang:uk` work in the search field. Icons, colors and on/off in Settings → Categories; detection runs on your Mac
+- **Categories**: The Quick Picker sorts items into chips: links, emails, phone numbers, addresses, dates, code, JSON, file paths, languages, text/QR codes/faces/transparency in images (Apple Vision, and the text in images is searchable), your own regex rules and groups of source apps. ⌥←/⌥→ switch chips (⇧ for several); `is:link`, `app:Safari` and `lang:uk` work in the search field. Icons, colors, order, on/off and your own regex for the built-ins in Settings → Categories; detection runs on your Mac
 - **Pinned Windows**: Pin any item to the screen as a floating, always-on-top window (⌃⌥P pins the latest item)
 - **Type-Out Paste**: ⌘⇧Return in the Quick Picker types text key by key, for fields and remote desktops that block pasting
 - **Menu Bar Integration**: Quick access to your most recent items (5–50, configurable) from the menu bar
