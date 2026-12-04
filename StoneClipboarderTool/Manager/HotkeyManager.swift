@@ -290,6 +290,10 @@ class HotkeyManager: ObservableObject {
             actionClosure = { [weak self] in
                 self?.vaultManager?.lock()
             }
+        case .captureClipboard:
+            actionClosure = { [weak self] in
+                self?.captureClipboard()
+            }
         }
 
         let keyCode = UInt32(shortcut.keyCode)
@@ -334,6 +338,14 @@ class HotkeyManager: ObservableObject {
 
     private func showQuickPicker() {
         quickPickerDelegate?.showQuickPicker()
+    }
+
+    /// Saves the clipboard to the history now; a beep when there was
+    /// nothing to save (empty, a password, or no reply from the phone).
+    private func captureClipboard() {
+        cbViewModel?.getClipboardManager().captureCurrentClipboard { saved in
+            if !saved { NSSound.beep() }
+        }
     }
 
     private func executeLastItemAction(index: Int) {

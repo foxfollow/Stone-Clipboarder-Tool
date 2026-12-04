@@ -71,7 +71,15 @@ hand with this list.
 
 Defaults: ⌃⌥1…0 last items, ⌃⇧1…0 favorites (in Favorites order: as
 favorited, or as moved with ⌥E), ⌃⌥Space Quick Picker, ⌃⌥P pin the latest item, ⌃⌥⇧P dismiss
-all pins.
+all pins, ⌃⌥M save the clipboard to the history.
+
+- [ ] ⌃⌥M after copying text and a photo on an iPhone (Universal
+      Clipboard): macOS shows "Pasting from …", the app stays responsive,
+      and the item lands on top of the history without a source-app icon.
+      Also works while capture is paused and in an excluded app; an
+      already saved item moves to the top. A password copied from a
+      password manager or from Passwords isn't saved (beep). Switched off
+      in Settings → Hotkeys → Clipboard: ⌃⌥M does nothing.
 
 - [ ] Each hotkey pastes into TextEdit, Notes and a browser field, and the
       pasted item moves to the top. Pasting an image by hotkey doesn't add

@@ -39,6 +39,10 @@ enum HotkeyAction: String, Codable, CaseIterable {
     /// Locks the Passwords vault from anywhere (1.11.0).
     case lockPasswords = "lock_passwords"
 
+    /// Saves what is on the clipboard now, e.g. a copy from an iPhone that
+    /// Universal Clipboard brought over without the history taking it (1.11.3).
+    case captureClipboard = "capture_clipboard"
+
     var displayName: String {
         switch self {
         case .last1: return "Last Item 1"
@@ -65,6 +69,7 @@ enum HotkeyAction: String, Codable, CaseIterable {
         case .togglePinLastItem: return "Pin Most Recent Item"
         case .dismissAllPins: return "Dismiss All Pins"
         case .lockPasswords: return "Lock Passwords"
+        case .captureClipboard: return "Save Clipboard to History"
         }
     }
 
@@ -94,6 +99,7 @@ enum HotkeyAction: String, Codable, CaseIterable {
         case .togglePinLastItem: return "⌃⌥P"
         case .dismissAllPins: return "⌃⌥⇧P"
         case .lockPasswords: return "⌃⌥L"
+        case .captureClipboard: return "⌃⌥M"
         }
     }
 
@@ -127,7 +133,7 @@ enum HotkeyAction: String, Codable, CaseIterable {
         case .last8, .fav8: return 7
         case .last9, .fav9: return 8
         case .last0, .fav0: return 9
-        case .mainPanel, .togglePinLastItem, .dismissAllPins, .lockPasswords: return -1
+        case .mainPanel, .togglePinLastItem, .dismissAllPins, .lockPasswords, .captureClipboard: return -1
         }
     }
 }

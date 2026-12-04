@@ -47,7 +47,8 @@ enum SettingsSearchIndex {
             SettingsSearchEntry(
                 id: SettingsAnchor.hotkey(action), title: action.displayName, section: .hotkeys,
                 group: hotkeyGroup(for: action), anchor: SettingsAnchor.hotkey(action),
-                keywords: ["shortcut", "hotkey", action.defaultShortcut])
+                keywords: ["shortcut", "hotkey", action.defaultShortcut]
+                    + (action == .captureClipboard ? ["iphone", "universal clipboard", "handoff", "save", "capture"] : []))
         }
         let hotkeysEnd = result.lastIndex { $0.section == .hotkeys }.map { $0 + 1 } ?? result.endIndex
         result.insert(contentsOf: hotkeyRows, at: hotkeysEnd)
@@ -71,6 +72,7 @@ enum SettingsSearchIndex {
         switch action {
         case .mainPanel: return "Quick Picker"
         case .lockPasswords: return "Passwords"
+        case .captureClipboard: return "Clipboard"
         default: return "Pins"
         }
     }

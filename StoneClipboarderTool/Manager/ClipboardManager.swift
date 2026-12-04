@@ -241,6 +241,98 @@ final class ClipboardManager: ObservableObject {
         onClipboardChange?(content, source)
     }
 
+    // MARK: - Save on request
+
+    /// Marks content that came from another device through Universal
+    /// Clipboard (an iPhone, another Mac). Its data is fetched from that
+    /// device on the first read, which can take seconds.
+    static let remoteClipboardType = NSPasteboard.PasteboardType("com.apple.is-remote-clipboard")
+
+    /// Saves what is on the pasteboard now (the Save Clipboard to History
+    /// hotkey): also while capture is paused, from an excluded app, or
+    /// content from another device that the poll left alone. Everything is
+    /// read off the main thread, since Universal Clipboard content is
+    /// fetched from the phone on that read. A password manager's or our own
+    /// concealed copy is never saved. `completion` says whether anything
+    /// was handed to the history.
+    func captureCurrentClipboard(completion: @escaping @MainActor (Bool) -> Void = { _ in }) {
+        let types = pasteboard.types ?? []
+        guard !types.isEmpty, !types.contains(Self.concealedType) else {
+            completion(false)
+            return
+        }
+        let changeCount = pasteboard.changeCount
+        // The poll won't take this change as well.
+        lastChangeCount = changeCount
+        pasteboardChangedAfterSecret()
+
+        let isRemote = types.contains(Self.remoteClipboardType)
+        // From another device: the app in front didn't copy it.
+        let source = isRemote ? nil : captureSource(of: NSWorkspace.shared.frontmostApplication)
+        let mode = settingsManager?.clipboardCaptureMode ?? .textOnly
+        let keepsFormatting = settingsManager?.keepTextFormatting ?? true
+        nonisolated(unsafe) let pasteboard = pasteboard
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let contents = Self.readContents(of: pasteboard, mode: mode, keepsFormatting: keepsFormatting)
+            await self?.finishRequestedCapture(contents, changeCount: changeCount, source: source,
+                                               completion: completion)
+        }
+    }
+
+    private func finishRequestedCapture(
+        _ contents: [ClipboardContent], changeCount: Int, source: CaptureSource?,
+        completion: @MainActor (Bool) -> Void
+    ) {
+        // A copy made while the phone's data was on its way wins; the poll takes it.
+        guard pasteboard.changeCount == changeCount, !contents.isEmpty else {
+            completion(false)
+            return
+        }
+        ErrorLogger.shared.debug("Saved the clipboard on request (\(contents.count) items)", category: "Clipboard")
+        contents.forEach { onClipboardChange?($0, source) }
+        completion(true)
+    }
+
+    /// Everything the capture rules take from `pasteboard`: a file (up to
+    /// `maxFileSize`), else text and/or an image by `mode`. Blocking: call
+    /// off the main thread.
+    nonisolated static func readContents(
+        of pasteboard: NSPasteboard, mode: ClipboardCaptureMode, keepsFormatting: Bool
+    ) -> [ClipboardContent] {
+        if let url = (pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])?.first, url.isFileURL {
+            let fileURL = url.resolvingSymlinksInPath()
+            let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard values?.isRegularFile == true, (values?.fileSize ?? 0) <= maxFileSize,
+                  let data = try? Data(contentsOf: fileURL) else { return [] }
+            let uti = UTType(filenameExtension: fileURL.pathExtension)?.identifier ?? "public.data"
+            return [.file(url, uti, data)]
+        }
+
+        let string = pasteboard.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 }
+        let hasRTF = pasteboard.availableType(from: [.rtf, .rtfd]) != nil
+        let hasImage = NSImage.canInit(with: pasteboard)
+        let kinds = captureKinds(for: mode, hasText: string != nil || hasRTF, hasImage: hasImage)
+        let capturesText = kinds.contains(.text) || kinds.contains(.combined)
+        let rich = capturesText && keepsFormatting ? RichText.read(from: pasteboard) : nil
+        let rtf = rich?.rtf ?? (string == nil && capturesText ? pasteboard.data(forType: .rtf) : nil)
+        let text = capturedText(string: string, rtf: rtf)
+        let needsImage = kinds.contains(.image) || kinds.contains(.combined)
+        let image = needsImage
+            ? (pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff)
+                ?? NSImage(pasteboard: pasteboard)?.tiffRepresentation)
+            : nil
+
+        return kinds.compactMap { kind -> ClipboardContent? in
+            switch kind {
+            case .text: return text.map { .text($0, rich) }
+            case .image: return image.map { .image($0) }
+            case .combined:
+                if let text, let image { return .combined(text, image, rich) }
+                return text.map { .text($0, rich) }
+            }
+        }
+    }
+
     /// Puts text on the pasteboard, with its formatting when given.
     func copyToClipboard(_ text: String, rich: RichText? = nil) {
         pasteboard.clearContents()
