@@ -33,6 +33,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// (objc_msgSend in runningApplicationNotificationCallback) on the first
     /// policy change.
     private var observedRunningApplication: NSRunningApplication?
+    /// Settings windows opening and closing (Dock / ⌘Tab while they're open).
+    private var settingsWindowObservers: [NSObjectProtocol] = []
     private var quitKeyDownMonitor: Any?
     private var quitKeyUpMonitor: Any?
     private var quitTimer: Timer?
@@ -65,6 +67,46 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             updateWindowVisibility(settingsManager: settingsManager)
         }
         startGuardingActivationPolicy()
+        observeSettingsWindows()
+    }
+
+    /// With "Show Main Window" off the app has no Dock icon, so Settings
+    /// that went behind another app couldn't be found again. While a
+    /// Settings window is open the app is regular (Dock, ⌘Tab); closing the
+    /// last one drops it back.
+    private func observeSettingsWindows() {
+        let center = NotificationCenter.default
+        let changed: (Notification) -> Void = { [weak self] notification in
+            MainActor.assumeIsolated {
+                guard let window = notification.object as? NSWindow,
+                      SettingsWindow.isSettingsWindow(window) else { return }
+                // A closing window is still on screen now: look on the next turn.
+                DispatchQueue.main.async { self?.applyWindowVisibility() }
+            }
+        }
+        settingsWindowObservers = [
+            NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification, NSWindow.willCloseNotification,
+        ].map { center.addObserver(forName: $0, object: nil, queue: .main, using: changed) }
+    }
+
+    /// A Dock click while only Settings keep the icon there brings Settings
+    /// back instead of opening the main window "Show Main Window" hides.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard let settingsManager, !settingsManager.showMainWindow,
+              let settings = NSApp.windows.first(where: {
+                  SettingsWindow.isSettingsWindow($0) && ($0.isVisible || $0.isMiniaturized)
+              })
+        else { return true }
+        if settings.isMiniaturized { settings.deminiaturize(nil) }
+        NSApp.activate(ignoringOtherApps: true)
+        settings.makeKeyAndOrderFront(nil)
+        return false
+    }
+
+    /// Regular with "Show Main Window" on or while Settings are open.
+    private func wantedActivationPolicy(_ settingsManager: SettingsManager) -> NSApplication.ActivationPolicy {
+        SettingsWindow.activationPolicy(showMainWindow: settingsManager.showMainWindow,
+                                        settingsOpen: SettingsWindow.isOpen)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -105,7 +147,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// legitimate toggles update `showMainWindow` before the policy, never after.
     private func correctActivationPolicyDrift() {
         guard let settingsManager else { return }
-        let wanted: NSApplication.ActivationPolicy = settingsManager.showMainWindow ? .regular : .accessory
+        let wanted = wantedActivationPolicy(settingsManager)
         // NSRunningApplication reflects what LaunchServices — and so the Dock —
         // believes. NSApp.activationPolicy() can be a stale cache of our own
         // last call, which is exactly the value that got overwritten.
@@ -424,6 +466,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 MainWindow.find()?.collectionBehavior = MainWindow.collectionBehavior
             }
+        } else if SettingsWindow.isOpen {
+            // Settings stay reachable from the Dock and ⌘Tab until closed;
+            // the main window stays hidden.
+            for window in NSApp.windows where MainWindow.isMainWindow(window) {
+                window.orderOut(nil)
+            }
+            if NSApp.activationPolicy() != .regular {
+                NSApp.setActivationPolicy(.regular)
+            }
         } else {
             // Hide the auto-created "Clipboard History" WindowGroup window and drop to
             // accessory (no Dock icon / not in Cmd+Tab). See applicationDidFinishLaunching
@@ -434,6 +485,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             // The WindowGroup window may not exist yet on the first tick; re-apply once
             // more after the runloop settles so it can't keep the app in the Dock.
             DispatchQueue.main.async { [weak self] in
+                // Settings may have opened in between: they keep the Dock icon.
+                guard !SettingsWindow.isOpen else { return }
                 self?.hideMainWindowAndDropToAccessory()
             }
         }

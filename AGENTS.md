@@ -124,7 +124,9 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
 - Two SwiftData containers: clipboard history (high churn, reset if the
   store is corrupt) and settings (must survive). Passwords are a third
   store outside SwiftData: one AES-GCM sealed file per entry.
-- The Dock icon follows "Show Main Window". `applicationDidFinishLaunching`
+- The Dock icon follows "Show Main Window", and shows while a Settings
+  window is open (`SettingsWindow.activationPolicy`), so Settings behind
+  another app can be found again. `applicationDidFinishLaunching`
   re-applies the activation policy and `startGuardingActivationPolicy`
   undoes late LaunchServices resets during login-item launches. Keep both,
   or the Dock icon comes back after a restart.
@@ -164,6 +166,12 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
   goes through WebKit and can load remote resources). Type-out and
   Passwords are always plain text. Tests write a private
   `NSPasteboard(name:)`, never `.general`.
+- **Pasteboard and threads.** NSPasteboard isn't thread-safe. Every write
+  the app makes goes through `ClipboardManager.write(to:)` (also writes
+  the monitor should capture, like OCR text), and a read off the main
+  thread runs inside `ClipboardManager.withPasteboardLock`. The app's own
+  write is read on the main thread (`holdsOwnWrite`): its data may be a
+  promise only the main thread answers.
 - **The 0.5 s poll.** `ClipboardManager.checkClipboard()` must stay cheap
   until `changeCount` changes. Decode images, run OCR or read files only
   after a confirmed change, and read large files off the main thread.

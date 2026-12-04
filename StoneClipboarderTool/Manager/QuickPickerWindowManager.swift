@@ -84,6 +84,13 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
     nonisolated(unsafe) private var keyMonitor: Any?
     nonisolated(unsafe) private var localKeyMonitor: Any?
     private var previousApp: NSRunningApplication?
+    /// A Settings window was on screen when the picker opened. Then closing
+    /// the picker (a paste above all) goes back to the app the user was in,
+    /// not to that window.
+    private var settingsWasVisibleAtOpen = false
+    /// The user turned to Settings (⌘, or a click) while the picker was open.
+    private var settingsBecameKey = false
+    private var settingsKeyObserver: NSObjectProtocol?
     private var menuBarRefreshCallback: (() -> Void)?
     /// Where the user last left the picker. Kept for this session only: the
     /// picker opens centered after every launch.
@@ -161,6 +168,7 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
 
         // Store the currently active app so we can return focus to it later
         previousApp = NSWorkspace.shared.frontmostApplication
+        settingsWasVisibleAtOpen = NSApp.windows.contains { Self.isSettingsWindow($0) && $0.isVisible }
 
         // Hide our other windows so the QuickPicker is the only one visible.
         // orderOut on its own does NOT trigger a Space switch — only NSApp.activate
@@ -316,6 +324,7 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
         setupLocalKeyMonitoring()
         setupResignActiveObserver()
         setupColorPanelCloseObserver()
+        setupSettingsKeyObserver()
     }
 
     func hideQuickPicker() {
@@ -323,6 +332,7 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
         pendingQLDismiss = nil
         removeResignActiveObserver()
         removeColorPanelCloseObserver()
+        removeSettingsKeyObserver()
         NSColorPanel.closeIfOpen()
         hidePreviewPanel()
         removeEventMonitoring()
@@ -338,22 +348,22 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
 
         self.window = nil
 
-        // If the user opened our Settings window while the picker was up,
-        // keep it focused instead of yanking focus back to the previous app
-        // (which would push Settings to the back / make it appear to close).
-        if let settingsWindow = NSApp.windows.first(where: {
-            Self.isSettingsWindow($0) && $0.isVisible
-        }) {
+        let settingsWindow = NSApp.windows.first { Self.isSettingsWindow($0) && $0.isVisible }
+        switch Self.focusAfterClosing(
+            settingsVisible: settingsWindow != nil,
+            settingsWasVisibleAtOpen: settingsWasVisibleAtOpen,
+            previousAppIsSelf: previousApp?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
+            settingsBecameKey: settingsBecameKey
+        ) {
+        case .settings:
             NSApp.activate(ignoringOtherApps: true)
-            settingsWindow.makeKeyAndOrderFront(nil)
-            previousApp = nil
-        } else if let previousApp = previousApp {
-            // Return focus to the previous app if we had stored one
-            previousApp.activate(options: [])
-            self.previousApp = nil
-        } else {
-            previousApp = nil
+            settingsWindow?.makeKeyAndOrderFront(nil)
+        case .previousApp:
+            previousApp?.activate(options: [])
         }
+        previousApp = nil
+        settingsWasVisibleAtOpen = false
+        settingsBecameKey = false
 
         // Refresh menubar after operations to fix any state issues
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
@@ -780,16 +790,46 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
         }
     }
 
-    /// True for the app's Settings windows (the custom WindowGroup with id
-    /// "settings" and the standard Settings scene). Used to keep Settings
-    /// visible when the Quick Picker opens / closes.
+    enum FocusAfterClosing: Equatable {
+        case settings
+        case previousApp
+    }
+
+    /// Where focus goes when the picker closes. Settings keeps it when the
+    /// user was in Settings, opened them from the picker, or turned to them
+    /// while it was open (⌘, or a click). Settings merely open behind
+    /// another app don't: a paste goes to that app.
+    nonisolated static func focusAfterClosing(
+        settingsVisible: Bool, settingsWasVisibleAtOpen: Bool, previousAppIsSelf: Bool,
+        settingsBecameKey: Bool = false
+    ) -> FocusAfterClosing {
+        guard settingsVisible else { return .previousApp }
+        return previousAppIsSelf || !settingsWasVisibleAtOpen || settingsBecameKey ? .settings : .previousApp
+    }
+
     private static func isSettingsWindow(_ window: NSWindow) -> Bool {
-        if window.title == "Settings" { return true }
-        if let id = window.identifier?.rawValue,
-           id.localizedCaseInsensitiveContains("settings") {
-            return true
+        SettingsWindow.isSettingsWindow(window)
+    }
+
+    /// Notes when a Settings window becomes key while the picker is open.
+    private func setupSettingsKeyObserver() {
+        removeSettingsKeyObserver()
+        settingsBecameKey = false
+        settingsKeyObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            MainActor.assumeIsolated {
+                guard let window = notification.object as? NSWindow, Self.isSettingsWindow(window) else { return }
+                self?.settingsBecameKey = true
+            }
         }
-        return false
+    }
+
+    private func removeSettingsKeyObserver() {
+        if let settingsKeyObserver {
+            NotificationCenter.default.removeObserver(settingsKeyObserver)
+        }
+        settingsKeyObserver = nil
     }
 
     // MARK: - Fullscreen Detection

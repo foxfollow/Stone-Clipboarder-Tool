@@ -520,9 +520,9 @@ class CBViewModel: ObservableObject {
     /// Text keeps its formatting when `formatted`, by default when Keep text
     /// formatting is on. Returns false when the item had nothing to copy.
     @discardableResult
-    func copyAndUpdateItem(_ item: CBItem, formatted: Bool? = nil) -> Bool {
+    func copyAndUpdateItem(_ item: CBItem, formatted: Bool? = nil, readWatch: PasteboardReadWatch? = nil) -> Bool {
         let formatted = formatted ?? (settingsManager?.keepTextFormatting ?? true)
-        guard clipboardManager.copyItemToClipboard(item, formatted: formatted) else { return false }
+        guard clipboardManager.copyItemToClipboard(item, formatted: formatted, readWatch: readWatch) else { return false }
 
         markItemAccessed(item)
         guard let modelContext = _modelContext else { return true }

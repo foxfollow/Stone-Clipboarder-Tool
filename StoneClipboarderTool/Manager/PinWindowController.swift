@@ -145,6 +145,10 @@ final class PinWindowController: NSObject, NSWindowDelegate, ObservableObject {
     func copyToClipboard() {
         // Read from the context-free snapshot, never the SwiftData model.
         let pb = NSPasteboard.general
+        ClipboardManager.write(to: pb) { writePin(to: pb) }
+    }
+
+    private func writePin(to pb: NSPasteboard) {
         pb.clearContents()
         switch state.itemType {
         case .text, .combined:

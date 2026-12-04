@@ -143,6 +143,13 @@ final class SettingsManagerTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "QuickPickerHasValidPosition"))
     }
 
+    func testAlertSoundsAreOnUntilSwitchedOff() {
+        let settings = SettingsManager(defaults: defaults)
+        XCTAssertTrue(settings.playAlertSounds)
+        settings.playAlertSounds = false
+        XCTAssertFalse(SettingsManager(defaults: defaults).playAlertSounds)
+    }
+
     // MARK: - Categories
 
     func testCategoryDefaults() {
@@ -205,6 +212,58 @@ final class SettingsManagerTests: XCTestCase {
 
         settings.deleteCategory(id: rule.id)
         XCTAssertEqual(settings.itemCategories, ItemCategory.builtIns)
+    }
+
+    func testCategoriesMoveWithinTheirSectionOnly() {
+        let settings = SettingsManager(defaults: defaults)
+        var first = ItemCategory.newRegex()
+        first.name = "First"
+        var second = ItemCategory.newRegex()
+        second.name = "Second"
+        var group = ItemCategory.newAppGroup()
+        group.name = "Messengers"
+        settings.saveCategory(first)
+        settings.saveCategory(group)
+        settings.saveCategory(second)
+
+        settings.moveCategory(id: second.id, by: -1)
+        XCTAssertEqual(settings.itemCategories.filter { $0.kind == .regex }.map(\.name), ["Second", "First"])
+        XCTAssertEqual(settings.itemCategories.last?.name, "First", "the app group keeps its slot")
+        XCTAssertFalse(settings.canMoveCategory(id: second.id, by: -1), "first of its section")
+        XCTAssertTrue(settings.canMoveCategory(id: second.id, by: 1))
+
+        settings.moveCategory(id: "ocr", by: -1)
+        XCTAssertEqual(settings.itemCategories.first { $0.orderGroup == .imageBuiltIn }?.id, "ocr",
+                       "image built-ins don't move into the text ones")
+        settings.moveCategory(id: "link", by: 100)
+        XCTAssertEqual(settings.itemCategories.filter { $0.orderGroup == .textBuiltIn }.last?.id, "link")
+
+        let reloaded = SettingsManager(defaults: defaults)
+        XCTAssertEqual(reloaded.itemCategories.map(\.id), settings.itemCategories.map(\.id))
+
+        settings.resetBuiltInCategories()
+        XCTAssertEqual(Array(settings.itemCategories.prefix(ItemCategory.builtIns.count)), ItemCategory.builtIns)
+    }
+
+    func testRestoreOneBuiltInKeepsItsPlaceAndSwitch() {
+        let settings = SettingsManager(defaults: defaults)
+        var email = settings.itemCategories.first { $0.id == "email" }!
+        email.colorHex = "#000000"
+        email.pattern = "@"
+        email.isEnabled = false
+        settings.saveCategory(email)
+        var phone = settings.itemCategories.first { $0.id == "phone" }!
+        phone.colorHex = "#111111"
+        settings.saveCategory(phone)
+        settings.moveCategory(id: "email", by: 2)
+        let order = settings.itemCategories.map(\.id)
+
+        settings.restoreCategory(id: "email")
+        let restored = settings.itemCategories.first { $0.id == "email" }!
+        XCTAssertFalse(restored.differsFromDefault)
+        XCTAssertFalse(restored.isEnabled)
+        XCTAssertEqual(settings.itemCategories.map(\.id), order)
+        XCTAssertEqual(settings.itemCategories.first { $0.id == "phone" }?.colorHex, "#111111")
     }
 
     func testOneUnreadableCategoryDoesNotLoseTheOthers() throws {

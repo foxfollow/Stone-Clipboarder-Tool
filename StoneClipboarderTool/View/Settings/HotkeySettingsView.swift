@@ -51,6 +51,19 @@ struct HotkeySettingsView: View {
                 }
             }
 
+            Section {
+                if let captureConfig = hotkeyManager.hotkeyConfigs.first(where: {
+                    $0.hotkeyAction == .captureClipboard
+                }) {
+                    HotkeyConfigRow(config: captureConfig, currentlyRecordingID: $currentlyRecordingID)
+                }
+                Text("Saves what is on the clipboard now, also while capture is paused or the app is excluded. For text or a picture copied on your iPhone: macOS fetches it from the phone, and it lands in the history.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Clipboard")
+            }
+
             Section("Passwords") {
                 if let lockConfig = hotkeyManager.hotkeyConfigs.first(where: {
                     $0.hotkeyAction == .lockPasswords

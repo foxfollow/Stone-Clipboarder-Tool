@@ -71,7 +71,17 @@ hand with this list.
 
 Defaults: ⌃⌥1…0 last items, ⌃⇧1…0 favorites (in Favorites order: as
 favorited, or as moved with ⌥E), ⌃⌥Space Quick Picker, ⌃⌥P pin the latest item, ⌃⌥⇧P dismiss
-all pins.
+all pins, ⌃⌥M save the clipboard to the history.
+
+- [ ] ⌃⌥M after copying text and a photo on an iPhone (Universal
+      Clipboard): macOS shows "Pasting from …", the app stays responsive,
+      and the item lands on top of the history without a source-app icon.
+      Also works while capture is paused and in an excluded app; an
+      already saved item moves to the top. A password copied from a
+      password manager or from Passwords isn't saved (beep). Switched off
+      in Settings → Hotkeys → Clipboard: ⌃⌥M does nothing.
+- [ ] Settings → General → "Play alert sounds" off: ⌃⌥M on an empty
+      clipboard and ⌘⌥⇧⏎ without text stay silent; on: both beep.
 
 - [ ] Each hotkey pastes into TextEdit, Notes and a browser field, and the
       pasted item moves to the top. Pasting an image by hotkey doesn't add
@@ -112,6 +122,18 @@ all pins.
 - [ ] Search finds old items; switching tabs keeps the search.
 - [ ] ⇧↑/⇧↓ multi-select: ⏎ pastes texts joined by newlines (and doesn't
       save the joined text as a new item); mixed items paste one by one.
+      Three or more different images into Claude Code (⌘V in the
+      terminal), Slack and TextEdit: each image arrives once, in order,
+      none twice. An app that takes no images just slows the run (≤3 s
+      per image).
+- [ ] With Settings open behind another app, ⏎ in the picker pastes into
+      that app, not into Settings. Opened from inside Settings, it pastes
+      into Settings (its search field). Settings behind another app, then
+      ⌃⌥Space, ⌘, (or a click on Settings): Settings stay in front.
+- [ ] "Show Main Window" off: opening Settings puts the icon in the Dock
+      and ⌘Tab; ⌘Tab and a Dock click bring Settings back (also when
+      minimized), without opening the main window; closing Settings
+      removes the icon. Still right after a restart (login item).
 - [ ] ⌥⏎ on an image pastes its recognized text (OCR).
 - [ ] ⌘⇧⏎ types text out key by key; Esc stops it. Try a terminal, a
       remote desktop, a vSphere web console in Safari and in Chrome, and a
@@ -260,7 +282,16 @@ all pins.
       badges at once (no rescan); Edit changes its icon (symbol from the
       grid, a typed name, or an emoji via "Emoji & Symbols…") and color.
       Link set to "Entire text" counts only bare URLs. Reset… restores
-      the built-ins and keeps custom ones.
+      the built-ins (order too) and keeps custom ones.
+- [ ] ↑/↓ on a category (or right-click → Move to Top / Bottom) moves it
+      within its section only; the Quick Picker's chips follow the order
+      after reopening it. The order survives a relaunch.
+- [ ] Edit a built-in (Link, Code, Path…) → Detection → Regular
+      expression: the field starts with a pattern to adjust, the test
+      field says Matches / No match; after Save the row shows "Regex: …"
+      and the chip counts change within seconds (rescan). Restore Default
+      (in the editor or on right-click) brings the detector, icon and
+      color back, keeps the switch and the position.
 - [ ] Add Rule…: an invalid pattern can't be saved; the test field says
       Matches / No match. Saving №\s*\d+/\d{4} gives existing document
       numbers a chip within seconds (background rescan).

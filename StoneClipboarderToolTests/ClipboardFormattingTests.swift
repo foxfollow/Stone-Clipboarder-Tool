@@ -35,15 +35,18 @@ final class ClipboardFormattingTests: XCTestCase {
     }
 
     private func copyFormatted(_ text: String, rtf: Data?, html: String?, plainText: Bool = true) {
-        pasteboard.clearContents()
         var types: [NSPasteboard.PasteboardType] = []
         if plainText { types.append(.string) }
         if rtf != nil { types.append(.rtf) }
         if html != nil { types.append(.html) }
-        pasteboard.declareTypes(types, owner: nil)
-        if plainText { pasteboard.setString(text, forType: .string) }
-        if let rtf { pasteboard.setData(rtf, forType: .rtf) }
-        if let html { pasteboard.setData(Data(html.utf8), forType: .html) }
+        // Another app's copy: under the lock the app's background reads hold.
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.declareTypes(types, owner: nil)
+            if plainText { pasteboard.setString(text, forType: .string) }
+            if let rtf { pasteboard.setData(rtf, forType: .rtf) }
+            if let html { pasteboard.setData(Data(html.utf8), forType: .html) }
+        }
     }
 
     /// Polls once and waits for the capture: formatting is read in the
@@ -105,8 +108,11 @@ final class ClipboardFormattingTests: XCTestCase {
         let item = NSPasteboardItem()
         item.setString("Caption", forType: .string)
         item.setData(try XCTUnwrap(rich.rtf), forType: .rtf)
-        pasteboard.clearContents()
-        pasteboard.writeObjects([item, try XCTUnwrap(Self.image())])
+        let image = try XCTUnwrap(Self.image())
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.writeObjects([item, image])
+        }
 
         await checkClipboard()
 
@@ -118,8 +124,10 @@ final class ClipboardFormattingTests: XCTestCase {
     }
 
     func testPlainTextIsCapturedAtOnce() throws {
-        pasteboard.clearContents()
-        pasteboard.setString("plain", forType: .string)
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.setString("plain", forType: .string)
+        }
 
         manager.checkClipboard()
 
@@ -130,8 +138,10 @@ final class ClipboardFormattingTests: XCTestCase {
         copyFormatted("first", rtf: RichTextFixture.rtf("first", bold: true), html: nil)
         manager.checkClipboard()
         // Still on the main actor: the background read can't deliver yet.
-        pasteboard.clearContents()
-        pasteboard.setString("second", forType: .string)
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.setString("second", forType: .string)
+        }
         try? await Task.sleep(nanoseconds: 300_000_000)
 
         XCTAssertTrue(captured.isEmpty, "the stale capture is dropped")
@@ -144,8 +154,11 @@ final class ClipboardFormattingTests: XCTestCase {
         let item = NSPasteboardItem()
         item.setString("Caption", forType: .string)
         item.setData(RichTextFixture.rtf("Caption", bold: true), forType: .rtf)
-        pasteboard.clearContents()
-        pasteboard.writeObjects([item, try XCTUnwrap(Self.image())])
+        let image = try XCTUnwrap(Self.image())
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.writeObjects([item, image])
+        }
 
         manager.checkClipboard()
 
@@ -211,6 +224,53 @@ final class ClipboardFormattingTests: XCTestCase {
         manager.checkClipboard()
 
         XCTAssertTrue(captured.isEmpty)
+    }
+
+    // MARK: - Safari's Copy Image
+
+    /// What Safari's Copy Image writes: the picture as TIFF and as an RTFD
+    /// holding only that picture, no plain text.
+    private func copyImageLikeSafari() throws {
+        let image = try XCTUnwrap(Self.image())
+        let tiff = try XCTUnwrap(image.tiffRepresentation)
+        let wrapper = FileWrapper(regularFileWithContents: tiff)
+        wrapper.preferredFilename = "image.tiff"
+        let attachment = NSTextAttachment(fileWrapper: wrapper)
+        let string = NSAttributedString(attachment: attachment)
+        let rtfd = try XCTUnwrap(string.rtfd(from: NSRange(location: 0, length: string.length), documentAttributes: [:]))
+        ClipboardManager.withPasteboardLock {
+            pasteboard.clearContents()
+            pasteboard.declareTypes([.tiff, .rtfd], owner: nil)
+            pasteboard.setData(tiff, forType: .tiff)
+            pasteboard.setData(rtfd, forType: .rtfd)
+        }
+    }
+
+    private var capturedImageCount: Int {
+        captured.filter { if case .image = $0 { return true } else { return false } }.count
+    }
+
+    func testSafariCopyImageIsCapturedInTextOnlyMode() async throws {
+        XCTAssertEqual(settings.clipboardCaptureMode, .textOnly)
+        try copyImageLikeSafari()
+        await checkClipboard()
+        XCTAssertEqual(captured.count, 1)
+        XCTAssertEqual(capturedImageCount, 1, "the RTFD holds no text: the image is saved")
+    }
+
+    func testSafariCopyImageWithFormattingOff() async throws {
+        settings.keepTextFormatting = false
+        try copyImageLikeSafari()
+        await checkClipboard()
+        XCTAssertEqual(capturedImageCount, 1)
+    }
+
+    func testSafariCopyImageAsOneItem() async throws {
+        settings.clipboardCaptureMode = .bothAsOne
+        try copyImageLikeSafari()
+        await checkClipboard()
+        XCTAssertEqual(captured.count, 1)
+        XCTAssertEqual(capturedImageCount, 1, "no text to combine with")
     }
 
     private static func image() -> NSImage? {

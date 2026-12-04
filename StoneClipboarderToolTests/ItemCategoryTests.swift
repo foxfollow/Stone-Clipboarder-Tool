@@ -32,6 +32,45 @@ final class ItemCategoryTests: XCTestCase {
         XCTAssertTrue(link.matches(whole))
     }
 
+    func testBuiltInWithItsOwnRegex() {
+        var code = ItemCategory.builtIns.first { $0.id == "code" }!
+        XCTAssertNil(code.regexRule, "no pattern: the detector")
+        code.pattern = "^#!"
+        code.matchMode = .entireText
+        XCTAssertTrue(code.hasCustomPattern)
+        XCTAssertTrue(code.supportsMatchMode)
+        XCTAssertEqual(code.storedKey, "code.full")
+        XCTAssertEqual(code.regexRule,
+                       ContentClassifier.RegexRule(id: "code", pattern: "^#!", caseSensitive: false, replacesBuiltIn: true))
+        XCTAssertTrue(code.differsFromDefault)
+        XCTAssertEqual(code.restoredToDefault(), ItemCategory.builtIns.first { $0.id == "code" })
+
+        code.pattern = "("
+        XCTAssertNil(code.regexRule, "an invalid pattern leaves the detector")
+
+        var language = ItemCategory.builtIns.first { $0.id == "language" }!
+        language.pattern = "x"
+        XCTAssertFalse(language.hasCustomPattern)
+        XCTAssertNil(language.regexRule)
+    }
+
+    func testStarterPatternsCompile() {
+        for builtIn in ItemCategory.BuiltIn.allCases where builtIn.supportsCustomPattern {
+            XCTAssertTrue(ItemCategory.isValidPattern(builtIn.starterPattern), builtIn.rawValue)
+        }
+    }
+
+    func testRestoringKeepsTheSwitch() {
+        var link = ItemCategory.builtIns[0]
+        link.isEnabled = false
+        link.icon = .emoji("🔗")
+        XCTAssertTrue(link.differsFromDefault)
+        let restored = link.restoredToDefault()
+        XCTAssertFalse(restored.isEnabled)
+        XCTAssertEqual(restored.icon, ItemCategory.builtIns[0].icon)
+        XCTAssertFalse(ItemCategory.newRegex().differsFromDefault)
+    }
+
     func testCodeIgnoresMatchMode() {
         var code = ItemCategory.builtIns.first { $0.id == "code" }!
         code.matchMode = .entireText

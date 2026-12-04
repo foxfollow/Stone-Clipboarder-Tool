@@ -106,6 +106,12 @@ final class SettingsManager: ObservableObject {
         }
     }
 
+    /// The alert sound when a hotkey has nothing to do (⌃⌥M with nothing
+    /// to save, ⌘⌥⇧⏎ with no text). Through `AlertSound`.
+    @Published var playAlertSounds: Bool {
+        didSet { defaults.set(playAlertSounds, forKey: "playAlertSounds") }
+    }
+
     /// Save the RTF / HTML formatting of copied text and paste it back.
     /// Off: nothing new is saved and every paste is plain text.
     @Published var keepTextFormatting: Bool {
@@ -499,7 +505,38 @@ final class SettingsManager: ObservableObject {
         itemCategories.removeAll { $0.id == id && $0.kind != .builtIn }
     }
 
-    /// Restores the built-ins' state, icons and colors; custom ones stay.
+    /// Moves a category `offset` places among the categories of its
+    /// Settings section (`orderGroup`); the chips follow. Clamped at the ends.
+    func moveCategory(id: String, by offset: Int) {
+        guard let category = itemCategories.first(where: { $0.id == id }) else { return }
+        let group = itemCategories.indices.filter { itemCategories[$0].orderGroup == category.orderGroup }
+        guard let position = group.firstIndex(where: { itemCategories[$0].id == id }) else { return }
+        let target = min(max(position + offset, 0), group.count - 1)
+        guard target != position else { return }
+        var members = group.map { itemCategories[$0] }
+        members.insert(members.remove(at: position), at: target)
+        var result = itemCategories
+        for (slot, member) in zip(group, members) { result[slot] = member }
+        itemCategories = result
+    }
+
+    /// Whether `moveCategory(id:by:)` would move it.
+    func canMoveCategory(id: String, by offset: Int) -> Bool {
+        guard let category = itemCategories.first(where: { $0.id == id }) else { return false }
+        let group = itemCategories.filter { $0.orderGroup == category.orderGroup }
+        guard let position = group.firstIndex(where: { $0.id == id }) else { return false }
+        return group.indices.contains(position + offset)
+    }
+
+    /// One built-in back to its icon, color, match mode and detection; it
+    /// stays where it is, on or off.
+    func restoreCategory(id: String) {
+        guard let index = itemCategories.firstIndex(where: { $0.id == id }) else { return }
+        itemCategories[index] = itemCategories[index].restoredToDefault()
+    }
+
+    /// Restores the built-ins' state, icons, colors, detection and order;
+    /// custom ones stay.
     func resetBuiltInCategories() {
         var result = ItemCategory.builtIns
         result.append(contentsOf: itemCategories.filter { $0.kind != .builtIn })
@@ -529,6 +566,7 @@ final class SettingsManager: ObservableObject {
         self.confirmQuitOnCmdQ = defaults.object(forKey: "confirmQuitOnCmdQ") as? Bool ?? false
         self.closeOtherWindowsOnQuickPicker = defaults.object(forKey: "closeOtherWindowsOnQuickPicker") as? Bool ?? true
         self.keepTextFormatting = defaults.object(forKey: "keepTextFormatting") as? Bool ?? true
+        self.playAlertSounds = defaults.object(forKey: "playAlertSounds") as? Bool ?? true
         self.separateFormattingVariants = defaults.object(forKey: "separateFormattingVariants") as? Bool ?? false
         self.quickPickerReturnPastesPlain = defaults.object(forKey: "quickPickerReturnPastesPlain") as? Bool ?? false
         self.quickPickerFormattedTextPreview = defaults.string(forKey: "quickPickerFormattedTextPreview")

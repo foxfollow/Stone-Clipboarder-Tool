@@ -4,8 +4,8 @@ import XCTest
 final class HotkeyActionTests: XCTestCase {
 
     func testAllCasesCount() {
-        // 10 last + 10 favorite + 1 main panel + 2 pin actions
-        XCTAssertEqual(HotkeyAction.allCases.count, 24)
+        // 10 last + 10 favorite + Quick Picker + 2 pins + Lock Passwords + Save Clipboard
+        XCTAssertEqual(HotkeyAction.allCases.count, 25)
     }
 
     func testLastActionsClassification() {
@@ -97,6 +97,17 @@ final class HotkeyActionTests: XCTestCase {
         XCTAssertEqual(action.index, -1)
         // Its default parses and doesn't collide with another default.
         XCTAssertNotNil(HotkeyShortcut(action.defaultShortcut))
+        let others = HotkeyAction.allCases.filter { $0 != action }.map(\.defaultShortcut)
+        XCTAssertFalse(others.contains(action.defaultShortcut))
+    }
+
+    func testCaptureClipboardAction() {
+        let action = HotkeyAction.captureClipboard
+        XCTAssertEqual(action.rawValue, "capture_clipboard")
+        XCTAssertEqual(action.defaultShortcut, "⌃⌥M")
+        XCTAssertEqual(action.index, -1)
+        XCTAssertNotNil(HotkeyShortcut(action.defaultShortcut))
+        XCTAssertFalse(HotkeyShortcut(action.defaultShortcut)!.isReservedBySystem)
         let others = HotkeyAction.allCases.filter { $0 != action }.map(\.defaultShortcut)
         XCTAssertFalse(others.contains(action.defaultShortcut))
     }
