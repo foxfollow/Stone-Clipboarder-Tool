@@ -1,0 +1,21 @@
+name: Docs Check
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'scripts/check-docs-links.py', '.github/workflows/docs-check.yml']
+  pull_request:
+    branches: [main]
+    paths: ['docs/**', 'scripts/check-docs-links.py', '.github/workflows/docs-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: Local links and images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check that every local src/href in docs/ exists
+        run: python3 scripts/check-docs-links.py

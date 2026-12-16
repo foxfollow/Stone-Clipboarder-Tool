@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stone Clipboarder landing mockup</title>
+<meta name="claude:search" content="A redesign mockup of the Stone Clipboarder Tool landing page, a free clipboard history manager for macOS. Warm stone and sand colours taken from the app icon, real app screenshots on a soft desktop backdrop, a three-step how-it-works strip, a bento grid of features, a privacy band and install options. Similar in spirit to polished Mac app sites.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="img/icon.png">
+<script>document.documentElement.classList.add('js')</script>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf9f6,#141210);--ink:light-dark(#1d1b18,#f2eee8);--mute:light-dark(#6f685e,#a69d90);
+--card:light-dark(#ffffff,#1e1b18);--line:light-dark(#ebe5dc,#2c2823);
+--sand:light-dark(#e6d3ba,#3a3127);--stone:#6b655b;--acc:light-dark(#2f2b26,#e6d3ba);--acc-ink:light-dark(#fff,#1d1b18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{max-width:100%;height:auto;display:block}
+html{scroll-padding-top:80px}
+section{scroll-margin-top:80px}
+.w{max-width:1180px;margin:0 auto;padding:0 20px}
+h1,h2,h3{letter-spacing:-.03em;line-height:1.05;margin:0}
+h1{font-size:clamp(40px,6.4vw,72px);font-weight:800}
+h2{font-size:clamp(32px,4.2vw,48px);font-weight:750}
+h3{font-size:21px;font-weight:650;letter-spacing:-.015em}
+p{margin:0}
+.mute{color:var(--mute)}
+kbd{font:600 .82em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-bottom-width:2px;border-radius:7px;padding:2px 7px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:9px;min-height:48px;padding:0 24px;border-radius:999px;font-weight:600;text-decoration:none;font-size:16px}
+.btn.p{background:var(--acc);color:var(--acc-ink)}
+.btn.s{border:1px solid var(--line);background:var(--card)}
+.btn:focus-visible{outline:3px solid var(--stone);outline-offset:3px}
+
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--line)}
+nav .w{display:flex;align-items:center;gap:28px;height:64px}
+nav .logo{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:auto}
+nav .logo img{width:30px;border-radius:8px}
+nav .links{display:flex;gap:24px;font-size:15px}
+nav .links a{text-decoration:none;color:var(--mute)}
+nav .links a:hover{color:var(--ink)}
+nav .btn{min-height:38px;padding:0 18px;font-size:14px}
+@media(max-width:760px){nav .links{display:none}}
+
+.hero{text-align:center;padding:80px 0 0}
+.hero .app{width:96px;margin:0 auto 28px;border-radius:22px;box-shadow:0 18px 40px -12px rgba(60,45,25,.35)}
+.hero p.lead{font-size:clamp(18px,2vw,21px);max-width:600px;margin:22px auto 34px}
+.hero .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.hero small{display:block;margin-top:16px;font-size:14px}
+.desk{margin:64px auto 0;max-width:1180px;border-radius:28px 28px 0 0;padding:70px 20px 0;
+background:radial-gradient(120% 90% at 20% 0%,#f1e3cf,transparent 60%),radial-gradient(90% 90% at 100% 100%,#cdb89c,transparent 60%),linear-gradient(160deg,#e9d8c0,#b9a184);
+display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:end;overflow:hidden}
+:root[data-theme=dark] .desk{background:radial-gradient(120% 90% at 20% 0%,#4a3e30,transparent 60%),linear-gradient(160deg,#2d261e,#191510)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .desk{background:radial-gradient(120% 90% at 20% 0%,#4a3e30,transparent 60%),linear-gradient(160deg,#2d261e,#191510)}}
+.desk picture{display:block}
+.desk img{border-radius:14px 14px 0 0;box-shadow:0 30px 70px -20px rgba(40,28,12,.55)}
+.desk .qp{align-self:center;transform:translateY(-10px)}
+.desk .qp img{border-radius:16px}
+@media(max-width:760px){.desk{grid-template-columns:1fr;padding-top:36px}.desk .main{display:none}.desk .qp{transform:none}.desk .qp img{border-radius:16px 16px 0 0}}
+
+.trust{border-block:1px solid var(--line);background:var(--card)}
+.trust .w{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding-block:26px;text-align:center;font-weight:600}
+.trust span{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+@media(max-width:700px){.trust .w{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+section{padding:110px 0}
+.head{max-width:680px;margin-bottom:52px}
+.head p{margin-top:16px;font-size:19px}
+
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px}
+.step .k{font-size:26px;margin-bottom:18px;display:flex;gap:6px;flex-wrap:wrap}
+.step p{margin-top:8px}
+@media(max-width:800px){.steps{grid-template-columns:1fr}}
+
+.bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:30px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.tile.big{grid-column:span 8}.tile.side{grid-column:span 4}.tile.mid{grid-column:span 6}.tile.sm{grid-column:span 3}
+.tile.sand{background:var(--sand);border-color:transparent}
+.tile .shot{margin:16px -30px -30px;padding:24px 24px 0;background:var(--bg);border-top:1px solid var(--line)}
+.tile .shot img{border-radius:12px 12px 0 0;box-shadow:0 14px 40px -16px rgba(40,28,12,.4);margin:0 auto}
+.tile .shot.tall img{max-height:340px;object-fit:cover;object-position:top}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:14px}
+.chip{font-size:14px;padding:6px 12px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+@media(max-width:900px){.tile.big,.tile.mid,.tile.side{grid-column:span 12}.tile.sm{grid-column:span 6}}
+@media(max-width:560px){.tile.sm{grid-column:span 12}}
+
+.privacy{background:#2b2722;color:#f2eee8}
+.privacy .w{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:60px;align-items:center}
+.privacy .mute{color:#b5aa9b}
+.privacy ul{list-style:none;padding:0;margin:0;display:grid;gap:16px}
+.privacy li{background:#36312b;border-radius:16px;padding:18px 20px}
+.privacy li b{display:block;margin-bottom:2px}
+.privacy img{border-radius:16px;box-shadow:0 30px 60px -20px #000}
+@media(max-width:860px){.privacy .w{grid-template-columns:1fr}}
+
+.install{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.install .tile{min-height:220px}
+pre{margin:14px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px;font:14px/1.7 ui-monospace,Menlo,monospace;overflow-x:auto}
+@media(max-width:800px){.install{grid-template-columns:1fr}}
+
+.final{text-align:center;padding:120px 0}
+.final img{width:84px;margin:0 auto 26px;border-radius:20px}
+.final p{margin:18px auto 32px;max-width:520px;font-size:19px}
+
+footer{border-top:1px solid var(--line);padding:36px 0;font-size:14px}
+footer .w{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
+footer .w>:first-child{margin-right:auto}
+footer a{color:var(--mute);text-decoration:none}
+
+.js .rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.js .rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}}
+.note{font-size:13px;text-align:center;padding:10px;background:var(--sand)}
+</style>
+</head>
+<body>
+<div class="note">Mockup of a landing redesign. Texts are drafts; screenshots are the real app.</div>
+<nav><div class="w">
+  <a class="logo" href="#top"><img src="img/icon.png" alt="">Stone Clipboarder</a>
+  <div class="links"><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#install">Install</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool">GitHub</a></div>
+  <a class="btn p" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest">Download</a>
+</div></nav>
+
+<header class="hero" id="top">
+  <div class="w">
+    <img class="app" src="img/icon.png" alt="Stone Clipboarder app icon">
+    <h1>Everything you copy,<br>one keystroke away.</h1>
+    <p class="lead mute">A clipboard history for your Mac that remembers text, images, files and links, finds them in a second, and keeps all of it on your Mac.</p>
+    <div class="cta">
+      <a class="btn p" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest">Download for macOS</a>
+      <a class="btn s" href="#install">Install with Homebrew</a>
+    </div>
+    <small class="mute">Free and open source · macOS 15 or later</small>
+  </div>
+  <div class="desk">
+    <picture class="main"><source media="(max-width:760px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><source data-dark media="(prefers-color-scheme: dark)" srcset="../resources/index/sct-dark-basicwindow.png"><img class="main-img" data-n="basicwindow" alt="Main window with clipboard history" src="../resources/index/sct-light-basicwindow.png" width="1600" height="1200"></picture>
+    <picture class="qp"><source data-dark media="(prefers-color-scheme: dark)" srcset="../resources/index/sct-dark-quickpicker.png"><img data-n="quickpicker" alt="Quick Picker over the desktop" src="../resources/index/sct-light-quickpicker.png" width="1000" height="920"></picture>
+  </div>
+</header>
+
+<div class="trust"><div class="w">
+  <div>100% on your Mac<span>No cloud, no telemetry</span></div>
+  <div>Free forever<span>MIT open source</span></div>
+  <div>Native SwiftUI<span>Light, fast, menu bar</span></div>
+  <div>Touch ID vault<span>AES-256, key in Keychain</span></div>
+</div></div>
+
+<section><div class="w">
+  <div class="head rv"><h2>Copy now. Find it later.</h2><p class="mute">You don't change how you work. Stone Clipboarder quietly keeps the history and hands it back when you ask.</p></div>
+  <div class="steps">
+    <div class="step rv"><div class="k"><kbd>⌘C</kbd></div><h3>Copy as usual</h3><p class="mute">Text, images, files and links are saved the moment you copy them.</p></div>
+    <div class="step rv"><div class="k"><kbd>⌃⌥Space</kbd></div><h3>Call the picker</h3><p class="mute">A small panel opens over whatever you are doing. Start typing to search.</p></div>
+    <div class="step rv"><div class="k"><kbd>↩</kbd></div><h3>Paste anywhere</h3><p class="mute">Return pastes into the app you came from. ⌃⌥1…0 paste recent items without looking.</p></div>
+  </div>
+</div></section>
+
+<section id="features" style="padding-top:20px"><div class="w">
+  <div class="head rv"><h2>Small tool, many tricks.</h2><p class="mute">Everything stays one shortcut away, and nothing gets in the way when you don't need it.</p></div>
+  <div class="bento">
+    <div class="tile big rv"><h3>Quick Picker</h3><p class="mute">Press <kbd>⌃⌥Space</kbd>, type two letters, hit Return. It pastes straight into the app you were in.</p>
+      <div class="shot"><img data-n="quickpicker" alt="Quick Picker" src="../resources/index/sct-light-quickpicker.png" width="1000" height="920" loading="lazy" decoding="async"></div></div>
+    <div class="tile side sand rv"><h3>Text from any image</h3><p>On-device OCR reads screenshots and photos, so you can search and paste the words inside them.</p></div>
+    <div class="tile mid rv"><h3>Smart categories</h3><p class="mute">Links, code, colors, emails and your own rules sort themselves. Filter with one click.</p>
+      <div class="shot tall"><img data-n="categories" alt="Categories settings" src="../resources/index/sct-light-categories.png" width="1760" height="1344" loading="lazy" decoding="async"></div></div>
+    <div class="tile mid rv"><h3>A vault for secrets</h3><p class="mute">Move a password or key out of history into an encrypted vault. Touch ID opens it, the clipboard clears after 30 seconds.</p>
+      <div class="shot tall"><img data-n="passwords" alt="Passwords vault" src="../resources/index/sct-light-passwords.png" width="1000" height="920" loading="lazy" decoding="async"></div></div>
+    <div class="tile sm rv"><h3>Keeps formatting</h3><p class="mute">Bold, fonts and links from Pages, Mail or the web paste back as they were. <kbd>⇧Return</kbd> for plain text.</p></div>
+    <div class="tile sm rv"><h3>Pin to screen</h3><p class="mute">Keep a snippet floating above every Space. <kbd>⌃⌥P</kbd> pins the latest.</p></div>
+    <div class="tile sm rv"><h3>Favorites on keys</h3><p class="mute">Your ten go-to snippets on <kbd>⌃⇧1</kbd>…<kbd>0</kbd>.</p></div>
+    <div class="tile sm sand rv"><h3>Type it out</h3><p>For remote desktops and fields that block paste, <kbd>⌘⇧Return</kbd> types text key by key.</p></div>
+  </div>
+</div></section>
+
+<section class="privacy" id="privacy"><div class="w">
+  <div class="rv">
+    <h2>Your clipboard never<br>leaves your Mac.</h2>
+    <p class="mute" style="margin:18px 0 30px;font-size:19px">What you copy is often private. So the history lives in a local store, and the only thing the app ever asks the internet is whether there's an update.</p>
+    <ul>
+      <li><b>No account, no sync, no analytics</b><span class="mute">There is nothing to sign in to.</span></li>
+      <li><b>Skip apps you choose</b><span class="mute">Password managers and banking apps can be excluded from capture.</span></li>
+      <li><b>Open source</b><span class="mute">Read every line on GitHub.</span></li>
+    </ul>
+  </div>
+  <img class="rv" data-n="menubar" data-theme-force="dark" alt="Menu bar menu" src="../resources/index/sct-dark-menubar.png" width="700" height="800" loading="lazy" decoding="async">
+</div></section>
+
+<section id="install"><div class="w">
+  <div class="head rv"><h2>How to install</h2><p class="mute">The app isn't signed with an Apple Developer certificate, so macOS asks you to confirm it once. Homebrew skips that step.</p></div>
+  <div class="install">
+    <div class="tile rv"><h3>Homebrew <span class="mute" style="font-weight:500">· recommended</span></h3><p class="mute">Opens without the security prompt and updates with <code>brew upgrade</code>.</p>
+      <pre>brew tap foxfollow/stone
+brew trust foxfollow/stone
+brew install stone-clipboarder-tool</pre></div>
+    <div class="tile rv"><h3>Download the .zip</h3>
+      <ol class="mute" style="margin:0;padding-left:20px">
+        <li>Unzip it and move the app to Applications.</li>
+        <li>Open it. macOS blocks the first launch.</li>
+        <li>In System Settings → Privacy &amp; Security, click Open Anyway. Only once.</li>
+      </ol>
+      <div class="chips"><a class="btn p" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest">Download .zip</a><a class="btn s" href="../installation.html">Full guide</a></div></div>
+  </div>
+  <p class="mute rv" style="margin-top:22px">On first run, allow Accessibility when asked: global hotkeys and pasting into other apps need it. Updates then arrive inside the app.</p>
+</div></section>
+
+<section class="final" style="background:var(--sand)"><div class="w rv">
+  <img src="img/icon.png" alt="">
+  <h2>Stop losing what you copy.</h2>
+  <p>Free, private, and ready the moment you press <kbd>⌃⌥Space</kbd>.</p>
+  <a class="btn p" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest">Download for macOS</a>
+</div></section>
+
+<footer><div class="w">
+  <span class="mute">© 2026 Stone Clipboarder Tool</span>
+  <a href="../installation.html">Installation</a><a href="../version-history.html">Version history</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool">GitHub</a><a href="../index-ua.html">Українська</a>
+</div></footer>
+
+<script>
+{
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+try{
+const root=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');
+const dark=()=>{const t=root.dataset.theme;return t?t==='dark':mq.matches};
+const setImgs=()=>{
+  const t=root.dataset.theme;
+  document.querySelectorAll('source[data-dark]').forEach(s=>{s.media=t?(t==='dark'?'all':'not all'):'(prefers-color-scheme: dark)'});
+  document.querySelectorAll('img[data-n]:not(picture img)').forEach(i=>{const u=`../resources/index/sct-${i.dataset.themeForce||(dark()?'dark':'light')}-${i.dataset.n}.png`;if(i.getAttribute('src')!==u)i.src=u});
+};
+setImgs();
+if(mq.addEventListener)mq.addEventListener('change',setImgs);else if(mq.addListener)mq.addListener(setImgs);
+const mo=new MutationObserver(setImgs);mo.observe(root,{attributes:true,attributeFilter:['data-theme']});
+}catch(e){}
+}
+</script>
+</body>
+</html>
