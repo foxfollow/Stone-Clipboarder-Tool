@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stone Clipboarder landing mockup</title>
 <meta name="claude:search" content="A redesign mockup of the Stone Clipboarder Tool landing page, a free clipboard history manager for macOS. Warm stone and sand colours taken from the app icon, real app screenshots on a soft desktop backdrop, a three-step how-it-works strip, a bento grid of features, a privacy band and install options. Similar in spirit to polished Mac app sites.">
+<meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="img/icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add('js')</script>
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#fbf9f6,#141210);--ink:light-dark(#1d1b18,#f2eee8);--mute:light-dark(#6f685e,#a69d90);
@@ -15,9 +15,11 @@
 --sand:light-dark(#e6d3ba,#3a3127);--stone:#6b655b;--acc:light-dark(#2f2b26,#e6d3ba);--acc-ink:light-dark(#fff,#1d1b18)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit}
-img{max-width:100%;display:block}
+img{max-width:100%;height:auto;display:block}
+html{scroll-padding-top:80px}
+section{scroll-margin-top:80px}
 .w{max-width:1180px;margin:0 auto;padding:0 20px}
 h1,h2,h3{letter-spacing:-.03em;line-height:1.05;margin:0}
 h1{font-size:clamp(40px,6.4vw,72px);font-weight:800}
@@ -51,6 +53,7 @@ background:radial-gradient(120% 90% at 20% 0%,#f1e3cf,transparent 60%),radial-gr
 display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:end;overflow:hidden}
 :root[data-theme=dark] .desk{background:radial-gradient(120% 90% at 20% 0%,#4a3e30,transparent 60%),linear-gradient(160deg,#2d261e,#191510)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .desk{background:radial-gradient(120% 90% at 20% 0%,#4a3e30,transparent 60%),linear-gradient(160deg,#2d261e,#191510)}}
+.desk picture{display:block}
 .desk img{border-radius:14px 14px 0 0;box-shadow:0 30px 70px -20px rgba(40,28,12,.55)}
 .desk .qp{align-self:center;border-radius:16px;transform:translateY(-10px)}
 @media(max-width:760px){.desk{grid-template-columns:1fr;padding-top:36px}.desk .main{display:none}.desk .qp{border-radius:16px 16px 0 0;transform:none}}
@@ -105,9 +108,9 @@ footer .w{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
 footer .w>:first-child{margin-right:auto}
 footer a{color:var(--mute);text-decoration:none}
 
-.rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
-.rv.in{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
+.js .rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.js .rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}}
 .note{font-size:13px;text-align:center;padding:10px;background:var(--sand)}
 </style>
 </head>
@@ -123,16 +126,16 @@ footer a{color:var(--mute);text-decoration:none}
   <div class="w">
     <img class="app" src="img/icon.png" alt="Stone Clipboarder app icon">
     <h1>Everything you copy,<br>one keystroke away.</h1>
-    <p class="lead mute">A clipboard history for your Mac that remembers text, images, files and links, finds them in a second, and never sends a byte anywhere.</p>
+    <p class="lead mute">A clipboard history for your Mac that remembers text, images, files and links, finds them in a second, and keeps all of it on your Mac.</p>
     <div class="cta">
       <a class="btn p" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest">Download for macOS</a>
-      <a class="btn s" href="#install">brew install stone-clipboarder-tool</a>
+      <a class="btn s" href="#install">Install with Homebrew</a>
     </div>
     <small class="mute">Free and open source · macOS 15 or later</small>
   </div>
   <div class="desk">
-    <img class="main" data-n="basicwindow" alt="Main window with clipboard history">
-    <img class="qp" data-n="quickpicker" alt="Quick Picker over the desktop">
+    <picture class="main"><source media="(max-width:760px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img class="main-img" data-n="basicwindow" alt="Main window with clipboard history" src="../resources/index/sct-light-basicwindow.png" width="1600" height="1200"></picture>
+    <img class="qp" data-n="quickpicker" alt="Quick Picker over the desktop" src="../resources/index/sct-light-quickpicker.png" width="1000" height="920">
   </div>
 </header>
 
@@ -148,16 +151,16 @@ footer a{color:var(--mute);text-decoration:none}
   <div class="steps" id="steps"></div>
 </div></section>
 
-<section id="features" style="padding-top:0"><div class="w">
+<section id="features" style="padding-top:20px"><div class="w">
   <div class="head rv"><h2>Small tool, many tricks.</h2><p class="mute">Everything stays one shortcut away, and nothing gets in the way when you don't need it.</p></div>
   <div class="bento">
     <div class="tile big rv"><h3>Quick Picker</h3><p class="mute">Press <kbd>⌃⌥Space</kbd>, type two letters, hit Return. It pastes straight into the app you were in.</p>
-      <div class="shot"><img data-n="quickpicker" alt="Quick Picker"></div></div>
+      <div class="shot"><img data-n="quickpicker" alt="Quick Picker" src="../resources/index/sct-light-quickpicker.png" width="1000" height="920" loading="lazy" decoding="async"></div></div>
     <div class="tile side sand rv"><h3>Text from any image</h3><p>On-device OCR reads screenshots and photos, so you can search and paste the words inside them.</p></div>
     <div class="tile mid rv"><h3>Smart categories</h3><p class="mute">Links, code, colors, emails and your own rules sort themselves. Filter with one click.</p>
-      <div class="shot tall"><img data-n="categories" alt="Categories settings"></div></div>
+      <div class="shot tall"><img data-n="categories" alt="Categories settings" src="../resources/index/sct-light-categories.png" width="1760" height="1344" loading="lazy" decoding="async"></div></div>
     <div class="tile mid rv"><h3>A vault for secrets</h3><p class="mute">Move a password or key out of history into an encrypted vault. Touch ID opens it, the clipboard clears after 30 seconds.</p>
-      <div class="shot tall"><img data-n="passwords" alt="Passwords vault"></div></div>
+      <div class="shot tall"><img data-n="passwords" alt="Passwords vault" src="../resources/index/sct-light-passwords.png" width="1000" height="920" loading="lazy" decoding="async"></div></div>
     <div class="tile sm rv"><h3>Keeps formatting</h3><p class="mute">Bold, fonts and links from Pages, Mail or the web paste back as they were. <kbd>⇧Return</kbd> for plain text.</p></div>
     <div class="tile sm rv"><h3>Pin to screen</h3><p class="mute">Keep a snippet floating above every Space. <kbd>⌃⌥P</kbd> pins the latest.</p></div>
     <div class="tile sm rv"><h3>Favorites on keys</h3><p class="mute">Your ten go-to snippets on <kbd>⌃⇧1</kbd>…<kbd>0</kbd>.</p></div>
@@ -175,7 +178,7 @@ footer a{color:var(--mute);text-decoration:none}
       <li><b>Open source</b><span class="mute">Read every line on GitHub.</span></li>
     </ul>
   </div>
-  <img class="rv" data-n="menubar" data-theme-force="dark" alt="Menu bar menu">
+  <img class="rv" data-n="menubar" data-theme-force="dark" alt="Menu bar menu" src="../resources/index/sct-dark-menubar.png" width="700" height="800" loading="lazy" decoding="async">
 </div></section>
 
 <section id="install"><div class="w">
@@ -210,7 +213,7 @@ const steps=[
  {k:['↩'],t:'Paste anywhere',d:'Return pastes into the app you came from. ⌃⌥1…0 paste recent items without looking.'}];
 document.getElementById('steps').innerHTML=steps.map(s=>`<div class="step rv"><div class="k">${s.k.map(x=>`<kbd>${x}</kbd>`).join('')}</div><h3>${s.t}</h3><p class="mute">${s.d}</p></div>`).join('');
 const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
-const setImgs=()=>document.querySelectorAll('img[data-n]').forEach(i=>{i.src=`img/sct-${i.dataset.themeForce||(dark()?'dark':'light')}-${i.dataset.n}.png`});
+const setImgs=()=>document.querySelectorAll('img[data-n]').forEach(i=>{const u=`../resources/index/sct-${i.dataset.themeForce||(dark()?'dark':'light')}-${i.dataset.n}.png`;if(i.getAttribute('src')!==u)i.src=u});
 setImgs();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',setImgs);
 const mo=new MutationObserver(setImgs);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
