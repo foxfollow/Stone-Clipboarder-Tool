@@ -261,4 +261,58 @@ final class VaultManagerFolderTests: XCTestCase {
         XCTAssertTrue(manager.folders.isEmpty)
         XCTAssertNotNil(manager.createFolder(name: "Fresh"))
     }
+
+    // MARK: - The editors
+
+    func testEntryEditorFilesIntoAFolderOnSave() async throws {
+        let manager = await unlocked()
+        let work = try XCTUnwrap(manager.createFolder(name: "Work"))
+        let home = try XCTUnwrap(manager.createFolder(name: "Home"))
+        for (text, folder) in [("a", work), ("b", nil), ("c", work)] as [(String, UUID?)] {
+            _ = manager.add(VaultPayload(itemType: .text, content: text, folderID: folder))
+        }
+        let c = try XCTUnwrap(manager.entries.first { $0.content == "c" })
+        let model = QPVaultEditorModel(entry: c, vaultManager: manager) {
+            manager.entries.filter { $0.folderID == work }.map(\.id)
+        }
+        // Counted among the open folder's entries.
+        XCTAssertEqual(model.position, 1)
+        XCTAssertEqual(model.count, 2)
+
+        model.stepFolder(by: 1)
+        XCTAssertEqual(model.folderID, home)
+        XCTAssertEqual(manager.entry(withID: c.id)?.folderID, work, "only on save")
+        model.stepFolder(by: 1)
+        XCTAssertNil(model.folderID)
+        model.stepFolder(by: -1)
+        XCTAssertEqual(model.folder?.name, "Home")
+        model.save()
+        XCTAssertEqual(manager.entry(withID: c.id)?.folderID, home)
+    }
+
+    func testFolderEditorCreatesMovesAndDeletes() async throws {
+        let manager = await unlocked()
+        _ = manager.createFolder(name: "First")
+
+        let new = QPVaultFolderEditorModel(folder: nil, vaultManager: manager)
+        XCTAssertTrue(new.isNew)
+        XCTAssertNil(new.save(), "needs a name")
+        XCTAssertNotNil(new.message)
+        new.name = "Bank"
+        let id = try XCTUnwrap(new.save())
+        XCTAssertEqual(manager.folders.map(\.name), ["First", "Bank"])
+
+        let editor = QPVaultFolderEditorModel(
+            folder: try XCTUnwrap(manager.folders.first { $0.id == id }), vaultManager: manager)
+        XCTAssertEqual(editor.position, 1)
+        editor.makeFirst()
+        XCTAssertEqual(editor.position, 0)
+        XCTAssertEqual(manager.folders.map(\.name), ["Bank", "First"])
+        XCTAssertFalse(editor.canMoveEarlier)
+
+        editor.requestDelete()
+        XCTAssertTrue(editor.isConfirmingDelete)
+        XCTAssertTrue(editor.confirmDelete())
+        XCTAssertEqual(manager.folders.map(\.name), ["First"])
+    }
 }

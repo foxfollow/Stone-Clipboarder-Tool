@@ -426,6 +426,12 @@ final class SettingsManager: ObservableObject {
         didSet { defaults.set(vaultRemoveHistoryCopies, forKey: "vaultRemoveHistoryCopies") }
     }
 
+    /// The folder the Passwords tab opens in. The folders themselves are
+    /// sealed in the vault; only this choice is stored here.
+    @Published var vaultStartFolder: VaultStartFolder {
+        didSet { defaults.set(vaultStartFolder.rawValue, forKey: "vaultStartFolder") }
+    }
+
     /// A hint saved by a 1.11 beta, which kept it here; returned once and
     /// removed. VaultManager moves it into the Keychain.
     func takeLegacyVaultPasswordHint() -> String? {
@@ -653,6 +659,8 @@ final class SettingsManager: ObservableObject {
             .flatMap(VaultPreviewMode.init(rawValue:))
             ?? (defaults.string(forKey: "quickLookMode") == QuickLookMode.custom.rawValue ? .custom : .quickLook)
         self.vaultRemoveHistoryCopies = defaults.object(forKey: "vaultRemoveHistoryCopies") as? Bool ?? true
+        self.vaultStartFolder = defaults.string(forKey: "vaultStartFolder")
+            .flatMap(VaultStartFolder.init(rawValue:)) ?? .all
 
         // Migrate from old preferTextOverImage setting to new clipboardCaptureMode
         if let savedModeString = defaults.string(forKey: "clipboardCaptureMode"),

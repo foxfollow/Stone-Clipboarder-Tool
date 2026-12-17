@@ -65,6 +65,12 @@ final class DemoVaultTests: XCTestCase {
         XCTAssertTrue(vault.entries.allSatisfy { $0.title != nil })
         XCTAssertTrue(vault.entries.contains { $0.icon != nil })
         XCTAssertTrue(DemoData.vaultEntries.allSatisfy(\.hasContent))
+        // Folders, with entries in each and one in none.
+        XCTAssertEqual(vault.folders.map(\.name), DemoData.vaultFolders.map(\.name))
+        for folder in vault.folders {
+            XCTAssertTrue(vault.entries.contains { $0.folderID == folder.id }, folder.name)
+        }
+        XCTAssertTrue(vault.entries.contains { $0.folderID == nil })
     }
 
     func testTheDemoAuthenticatorRefusesOutsideDemoMode() async {

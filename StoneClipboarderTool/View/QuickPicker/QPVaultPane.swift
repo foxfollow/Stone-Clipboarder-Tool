@@ -21,6 +21,11 @@ struct QPVaultPane: View {
     var onToggleReveal: (VaultPayload) -> Void = { _ in }
     /// ⌃ held: rows show the ⌃1…⌃9 that pastes them.
     var showsPasteNumbers = false
+    var folders: [VaultFolder] = []
+    /// The open folder chip; rows show their folder only under All.
+    var folderFilter: VaultFolderFilter = .all
+    /// Context menu "Move to Folder": the entry and its new folder.
+    var onMoveToFolder: (VaultPayload, UUID?) -> Void = { _, _ in }
 
     var body: some View {
         if vaultManager.isUnlocked {
@@ -94,7 +99,16 @@ struct QPVaultPane: View {
             Image(systemName: "key.viewfinder")
                 .font(.system(size: 44))
                 .foregroundStyle(.tertiary)
-            if searchText.isEmpty {
+            if searchText.isEmpty, folderFilter != .all {
+                Text(folderFilter == .unfiled ? "Every password is in a folder" : "This folder is empty")
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                Text("⌥E on a password, then ⌥F, puts it into a folder. ⌥← / ⌥→ switch folders.")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 40)
+            } else if searchText.isEmpty {
                 Text("No passwords yet")
                     .font(.headline)
                     .foregroundStyle(.secondary)
@@ -130,7 +144,8 @@ struct QPVaultPane: View {
                             entry: entry, isSelected: index == selectedIndex, isRevealed: entry.id == revealedID,
                             onToggleReveal: { onToggleReveal(entry) },
                             pasteNumber: showsPasteNumbers
-                                ? QPTab.passwords.pasteNumber(forRow: index, count: entries.count) : nil)
+                                ? QPTab.passwords.pasteNumber(forRow: index, count: entries.count) : nil,
+                            folder: folderFilter == .all ? folder(of: entry) : nil)
                             .id(entry.id)
                             .contentShape(Rectangle())
                             .onTapGesture {
@@ -145,9 +160,20 @@ struct QPVaultPane: View {
                                 Button(entry.id == revealedID ? "Hide  ⌥R" : "Show  ⌥R") {
                                     onToggleReveal(entry)
                                 }
-                                Button("Rename, Reorder or Delete…  ⌥E") {
+                                Button("Edit: Name, Folder, Order…  ⌥E") {
                                     selectedIndex = index
                                     onEdit(entry)
+                                }
+                                if !folders.isEmpty {
+                                    Menu("Move to Folder") {
+                                        Button("No Folder") { onMoveToFolder(entry, nil) }
+                                            .disabled(entry.folderID == nil)
+                                        Divider()
+                                        ForEach(folders) { folder in
+                                            Button(folder.name) { onMoveToFolder(entry, folder.id) }
+                                                .disabled(entry.folderID == folder.id)
+                                        }
+                                    }
                                 }
                             }
                     }
@@ -165,5 +191,9 @@ struct QPVaultPane: View {
                 }
             }
         }
+    }
+
+    private func folder(of entry: VaultPayload) -> VaultFolder? {
+        entry.folderID.flatMap { id in folders.first { $0.id == id } }
     }
 }

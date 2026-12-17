@@ -233,6 +233,19 @@ all pins, ⌃⌥M save the clipboard to the history.
       A click in another app closes the picker and the panel (also while
       the panel is open), and the panel doesn't come back when the picker
       opens again.
+- [ ] Folders: the unlocked tab shows All, the folders and (while some
+      entry is in none) No Folder, with counts. ⌥←/⌥→ and clicks switch;
+      ⌃1…⌃9, ⏎, search and ⌥↑/⌥↓ in ⌥E work on the open folder only.
+      ⌥N (or +) makes a folder and opens it; an empty name keeps the card.
+      ⌥F edits the open folder: rename, icon, color, ⌥↑/⌥↓ and Make First
+      move it in the bar, ⌃⌥⌫ asks, ⏎ deletes and its entries go to No
+      Folder. Under All, rows show their folder tag. In ⌥E on an entry,
+      ⌥F / ⌥⇧F step its folder (saved with ⏎, Esc keeps the old one);
+      the row's context menu has Move to Folder. ⌥K from another tab lands
+      in no folder and the tab switches to show it. Settings → Passwords →
+      "Open the Passwords tab in": All / the first folder / the folder used
+      last (forgotten on lock). Lock and unlock: folders come back; the
+      vault folder has `folders.sctv` and no plaintext names.
 - [ ] ⌥E on an entry: rename, ⌥↑/⌥↓ reorder, ⌃⌥⌫ (or ⌃⌥⌦; also straight from the list) asks, ⏎ deletes, Esc keeps it; pressing it twice only asks again, ⌥⌫ deletes a word of the title. ⌥L locks.
 - [ ] Locking the screen (⌃⌘Q), sleep and the screen saver lock the tab.
       Reopening the picker within the relock time (default 1 h after the

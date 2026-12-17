@@ -69,7 +69,7 @@ final class QPVaultEditorModelTests: XCTestCase {
         _ = manager.add(VaultPayload(itemType: .file, fileData: Data([1]), fileName: "b.key"))
         guard let second = manager.entries.last else { return XCTFail("no entries") }
 
-        let model = QPVaultEditorModel(entry: second, vaultManager: manager)
+        let model = QPVaultEditorModel(entry: second, vaultManager: manager) { manager.entries.map(\.id) }
         XCTAssertEqual(model.kindDescription, "b.key")
         XCTAssertEqual(model.position, 1)
         XCTAssertTrue(model.canMoveUp)

@@ -315,6 +315,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             // The made-up Passwords first, so every screen shows them.
             await DemoData.fillVault(vaultManager)
+            if tour == nil {
+                // `make demo`: show the Passwords folders right away.
+                try? await Task.sleep(for: .seconds(1))
+                quickPickerManager.showQuickPicker(on: .passwords)
+            }
             await tour?.run()  // holds the tour until it quits the app
         }
     }
@@ -666,6 +671,16 @@ struct StoneClipboarderToolApp: App {
             .commands {
                 CommandGroup(after: .appInfo) {
                     CheckForUpdatesView(updater: updaterController.updater)
+                }
+                // The demo registers no global hotkeys: this menu opens the
+                // Quick Picker instead.
+                if AppEnvironment.isDemo && AppEnvironment.screenshotsDirectory == nil {
+                    CommandMenu("Demo") {
+                        Button("Quick Picker") { quickPickerManager.showQuickPicker() }
+                            .keyboardShortcut("p", modifiers: [.command, .shift])
+                        Button("Quick Picker on Passwords") { quickPickerManager.showQuickPicker(on: .passwords) }
+                            .keyboardShortcut("p", modifiers: [.command, .option])
+                    }
                 }
             }
 

@@ -224,6 +224,8 @@ enum SettingsSearchIndex {
               keywords: ["quick look", "custom preview", "space", "open with", "file", "disk"]),
         entry("passwords.removeCopies", "Remove history copies of saved passwords", .passwords, "Passwords",
               keywords: ["duplicates", "delete copies", "history", "clean", "paste"]),
+        entry("passwords.startFolder", "Open the Passwords tab in", .passwords, "Passwords",
+              keywords: ["folders", "folder", "first folder", "groups", "start", "default"]),
         entry("passwords.relock", "Lock passwords again after", .passwords, "Passwords",
               keywords: ["timeout", "auto-lock", "idle", "touch id"]),
         entry("passwords.clearClipboard", "Clear the clipboard after pasting a password", .passwords, "Passwords",
