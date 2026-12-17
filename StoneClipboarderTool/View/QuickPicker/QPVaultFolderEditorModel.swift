@@ -22,6 +22,8 @@ final class QPVaultFolderEditorModel: ObservableObject {
     @Published private(set) var count: Int
     /// Entries in the folder (shown when deleting).
     @Published private(set) var entryCount = 0
+    /// New passwords go into this folder. On for the first folder.
+    @Published var isDefault: Bool
     /// Shown under the name, e.g. an empty name on save.
     @Published var message: String?
 
@@ -35,6 +37,8 @@ final class QPVaultFolderEditorModel: ObservableObject {
         name = folder?.name ?? ""
         icon = folder?.icon ?? VaultFolder.defaultIcon
         color = folder.map(QPVaultFolderBar.color(of:)) ?? .accentColor
+        isDefault = folder.map { $0.id == vaultManager.defaultFolderID }
+            ?? (vaultManager.folders.isEmpty && vaultManager.defaultFolderID == nil)
         position = nil
         count = 0
         refresh()
@@ -50,13 +54,19 @@ final class QPVaultFolderEditorModel: ObservableObject {
     func save() -> UUID? {
         let hex = ItemCategory.hex(from: color)
         if let folderID {
-            return vaultManager.updateFolder(folderID, name: name, icon: icon, colorHex: hex) ? folderID : nil
+            guard vaultManager.updateFolder(folderID, name: name, icon: icon, colorHex: hex) else { return nil }
+            if isDefault {
+                vaultManager.setDefaultFolder(folderID)
+            } else if vaultManager.defaultFolderID == folderID {
+                vaultManager.setDefaultFolder(nil)
+            }
+            return folderID
         }
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             message = "Give the folder a name."
             return nil
         }
-        guard let id = vaultManager.createFolder(name: name, icon: icon, colorHex: hex) else {
+        guard let id = vaultManager.createFolder(name: name, icon: icon, colorHex: hex, isDefault: isDefault) else {
             message = "Couldn't save the folder."
             return nil
         }
@@ -92,6 +102,6 @@ final class QPVaultFolderEditorModel: ObservableObject {
     private func refresh() {
         count = vaultManager.folders.count
         position = folderID.flatMap { id in vaultManager.folders.firstIndex { $0.id == id } }
-        entryCount = folderID.map { id in vaultManager.entries.filter { $0.folderID == id }.count } ?? 0
+        entryCount = folderID.map { id in vaultManager.entries.filter { $0.isIn(folder: id) }.count } ?? 0
     }
 }

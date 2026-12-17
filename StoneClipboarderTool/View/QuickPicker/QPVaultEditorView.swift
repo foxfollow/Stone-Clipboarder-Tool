@@ -5,11 +5,10 @@
 
 import SwiftUI
 
-/// The ⌥E card on the Passwords tab: name the entry, put it in a folder,
+/// The ⌥E card on the Passwords tab: name the entry, put it in folders,
 /// move it, delete it. Keys arrive through `TabKeyInterceptor`'s editor
-/// mode: ⏎ save, Esc cancel, ⌥F / ⌥⇧F next / previous folder, ⌥↑ / ⌥↓
-/// move, ⌃⌥⌫ delete (⏎ confirms, Esc keeps), ⌥R show or hide the content
-/// (the eye).
+/// mode: ⏎ save, Esc cancel, ⌥1…⌥9 folder 1…9 in or out, ⌥↑ / ⌥↓ move,
+/// ⌃⌥⌫ delete (⏎ confirms, Esc keeps), ⌥R show or hide the content (the eye).
 struct QPVaultEditorView: View {
     @ObservedObject var model: QPVaultEditorModel
     let onSave: () -> Void
@@ -131,10 +130,10 @@ struct QPVaultEditorView: View {
         }
     }
 
-    /// The folder it is saved into: a menu, or ⌥F / ⌥⇧F.
+    /// The folders it is saved into: chips that toggle (⌥1…⌥9).
     private var folderRow: some View {
-        HStack(spacing: 8) {
-            Label("Folder", systemImage: "folder.fill")
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Folders", systemImage: "folder.fill")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
             if model.folders.isEmpty {
@@ -142,39 +141,31 @@ struct QPVaultEditorView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
             } else {
-                Menu {
-                    Button("No Folder") { model.folderID = nil }
-                    Divider()
-                    ForEach(model.folders) { folder in
-                        Button(folder.name) { model.folderID = folder.id }
-                    }
-                } label: {
-                    if let folder = model.folder {
-                        Label {
-                            Text(folder.name)
-                        } icon: {
-                            CategoryIconView(icon: folder.icon, color: QPVaultFolderBar.color(of: folder), size: 11)
+                QPFlowLayout(spacing: 6) {
+                    ForEach(Array(model.folders.enumerated()), id: \.element.id) { number, folder in
+                        Button { model.toggle(folder) } label: {
+                            HStack(spacing: 4) {
+                                CategoryChipView(
+                                    name: folder.name, icon: folder.icon, color: QPVaultFolderBar.color(of: folder),
+                                    count: nil, isActive: model.isIn(folder))
+                                if number < 9 {
+                                    Text("⌥\(number + 1)")
+                                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(.tertiary)
+                                }
+                            }
                         }
-                    } else {
-                        Text("No Folder")
+                        .buttonStyle(.plain)
+                        .focusable(false)
+                        .help(model.isIn(folder) ? "Take it out of \(folder.name)" : "Put it into \(folder.name)")
+                    }
+                    if !model.folderIDs.isEmpty {
+                        Button("No Folder") { model.clearFolders() }
+                            .controlSize(.small)
+                            .focusable(false)
                     }
                 }
-                .menuStyle(.button)
-                .controlSize(.small)
-                .fixedSize()
-                .focusable(false)
-                .help("⌥F next folder, ⌥⇧F previous")
-                Text("⌥F")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 1)
-                    .background(
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(Color.primary.opacity(0.08))
-                    )
-                    .foregroundStyle(.tertiary)
             }
-            Spacer()
         }
     }
 
@@ -276,7 +267,7 @@ struct QPVaultEditorView: View {
                 keyHint("ESC", "Cancel")
                 keyHint("⌥↑↓", "Move")
                 if !model.folders.isEmpty {
-                    keyHint("⌥F", "Folder")
+                    keyHint("⌥1…9", "Folders")
                 }
                 keyHint("⌃⌥⌫", "Delete")
                 keyHint("⌥R", model.isRevealed ? "Hide" : "Show")

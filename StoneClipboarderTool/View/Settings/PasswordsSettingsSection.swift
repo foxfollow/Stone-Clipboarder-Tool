@@ -39,20 +39,6 @@ struct PasswordsSettingsSection: View {
             Toggle("Show the Passwords tab", isOn: $settingsManager.showPasswordsTab)
                 .settingsAnchor("passwords.show")
 
-            VStack(alignment: .leading, spacing: 4) {
-                Picker("Open the Passwords tab in", selection: $settingsManager.vaultStartFolder) {
-                    ForEach(VaultStartFolder.allCases, id: \.self) { choice in
-                        Text(choice.displayName).tag(choice)
-                    }
-                }
-                .pickerStyle(.menu)
-                Text("Folders are encrypted with your passwords, so they are made and arranged on the unlocked Passwords tab: ⌥← / ⌥→ switch folders, ⌥F edits the open folder (⌥↑ / ⌥↓ move it, the first one is leftmost), ⌥N makes a new one, and ⌥F in an entry's ⌥E editor moves the entry to the next folder.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .settingsAnchor("passwords.startFolder")
-
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Password")

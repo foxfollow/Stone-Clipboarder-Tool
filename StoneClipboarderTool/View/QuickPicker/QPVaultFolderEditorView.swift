@@ -85,6 +85,11 @@ struct QPVaultFolderEditorView: View {
                     .foregroundStyle(.red)
             }
             appearanceRow
+            Toggle("New passwords go into this folder", isOn: $model.isDefault)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 11))
+                .focusable(false)
+                .help("Where ⌥K (Move to Passwords) puts a new password. One folder at a time; Settings → Passwords too.")
         }
     }
 

@@ -88,18 +88,18 @@ enum CategorySelection: Hashable {
 /// The chips that are on, plus a keyboard cursor and a range anchor, like
 /// the list's ⇧↑↓ selection. ⌥←/→ move to one chip (passing through "none"),
 /// ⌥⇧←/→ extend a run of neighbors, a click picks one, ⇧-click adds or
-/// removes one.
-struct ChipSelection: Equatable {
-    var selected: Set<CategorySelection> = []
-    var cursor: CategorySelection?
-    var anchor: CategorySelection?
+/// removes one. Also the Passwords tab's folder chips (`VaultFolderChip`).
+struct ChipSelectionOf<Chip: Hashable>: Equatable {
+    var selected: Set<Chip> = []
+    var cursor: Chip?
+    var anchor: Chip?
 
     var isEmpty: Bool { selected.isEmpty }
 
     /// ⌥← / ⌥→: one chip, or none, wrapping around.
-    mutating func step(_ step: Int, in chips: [CategorySelection]) {
+    mutating func step(_ step: Int, in chips: [Chip]) {
         guard !chips.isEmpty else { return }
-        let options: [CategorySelection?] = [nil] + chips
+        let options: [Chip?] = [nil] + chips
         let current = selected.isEmpty ? 0 : (options.firstIndex(of: cursor) ?? 0)
         let next = options[(current + step + options.count) % options.count]
         cursor = next
@@ -108,7 +108,7 @@ struct ChipSelection: Equatable {
     }
 
     /// ⌥⇧← / ⌥⇧→: from the anchor to the moved cursor, no wrapping.
-    mutating func extend(_ step: Int, in chips: [CategorySelection]) {
+    mutating func extend(_ step: Int, in chips: [Chip]) {
         guard !chips.isEmpty else { return }
         let cursorIndex = selected.isEmpty ? nil : cursor.flatMap { chips.firstIndex(of: $0) }
         let next: Int
@@ -127,7 +127,7 @@ struct ChipSelection: Equatable {
 
     /// A click picks only this chip (or clears it when it was the only
     /// one); with ⇧ it toggles the chip and keeps the others.
-    mutating func click(_ chip: CategorySelection, adding: Bool) {
+    mutating func click(_ chip: Chip, adding: Bool) {
         if adding {
             if selected.contains(chip) { selected.remove(chip) } else { selected.insert(chip) }
             anchor = chip
@@ -139,13 +139,16 @@ struct ChipSelection: Equatable {
     }
 
     /// Drops chips the current tab doesn't show.
-    mutating func keep(only chips: [CategorySelection]) {
+    mutating func keep(only chips: [Chip]) {
         let available = Set(chips)
         selected.formIntersection(available)
         if let cursor, !available.contains(cursor) { self.cursor = nil }
         if let anchor, !available.contains(anchor) { self.anchor = nil }
     }
 }
+
+/// The category bar's selection.
+typealias ChipSelection = ChipSelectionOf<CategorySelection>
 
 /// Everything the Quick Picker filters on besides the item type: the chip
 /// and the search query. Matches only inline columns, except the free

@@ -13,68 +13,92 @@ final class VaultFolderModelTests: XCTestCase {
         let old = #"{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","itemType":"text","content":"pw","createdAt":1000,"orderIndex":0}"#
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        XCTAssertNil(try decoder.decode(VaultPayload.self, from: Data(old.utf8)).folderID)
+        let payload = try decoder.decode(VaultPayload.self, from: Data(old.utf8))
+        XCTAssertNil(payload.folderIDs)
+        XCTAssertTrue(payload.isUnfiled)
     }
 
-    func testFilterMatches() {
-        let filed = VaultPayload(itemType: .text, content: "a", folderID: work.id)
+    func testChipsMatchAnEntryInSeveralFolders() {
+        let both = VaultPayload(itemType: .text, content: "a", folderIDs: [work.id, home.id])
+        let loose = VaultPayload(itemType: .text, content: "b", folderIDs: [])
+        XCTAssertTrue(VaultFolderChip.folder(work.id).matches(both))
+        XCTAssertTrue(VaultFolderChip.folder(home.id).matches(both))
+        XCTAssertFalse(VaultFolderChip.unfiled.matches(both))
+        XCTAssertTrue(VaultFolderChip.unfiled.matches(loose), "an empty list is no folder")
+    }
+
+    func testSelectionMatchesAnyChipOnAndNoneIsAll() {
+        let atWork = VaultPayload(itemType: .text, content: "a", folderIDs: [work.id])
+        let atHome = VaultPayload(itemType: .text, content: "b", folderIDs: [home.id])
+        let loose = VaultPayload(itemType: .text, content: "c")
+        let all = VaultFolderSelection()
+        XCTAssertTrue([atWork, atHome, loose].allSatisfy(all.matches))
+        let workOnly = VaultFolderSelection.only(.folder(work.id))
+        XCTAssertEqual([atWork, atHome, loose].filter(workOnly.matches).map(\.content), ["a"])
+        XCTAssertEqual(workOnly.singleFolderID, work.id)
+        let workAndLoose = VaultFolderSelection(selected: [.folder(work.id), .unfiled])
+        XCTAssertEqual([atWork, atHome, loose].filter(workAndLoose.matches).map(\.content), ["a", "c"])
+        XCTAssertNil(workAndLoose.singleFolderID)
+    }
+
+    func testChipsShowNoFolderOnlyWhenItMeansSomething() {
+        let filed = VaultPayload(itemType: .text, content: "a", folderIDs: [work.id])
         let loose = VaultPayload(itemType: .text, content: "b")
-        XCTAssertTrue(VaultFolderFilter.all.matches(filed))
-        XCTAssertTrue(VaultFolderFilter.all.matches(loose))
-        XCTAssertTrue(VaultFolderFilter.folder(work.id).matches(filed))
-        XCTAssertFalse(VaultFolderFilter.folder(home.id).matches(filed))
-        XCTAssertFalse(VaultFolderFilter.unfiled.matches(filed))
-        XCTAssertTrue(VaultFolderFilter.unfiled.matches(loose))
+        XCTAssertEqual(VaultFolderChip.chips(folders: [], entries: [loose]), [])
+        XCTAssertEqual(
+            VaultFolderChip.chips(folders: [work, home], entries: [filed]), [.folder(work.id), .folder(home.id)])
+        XCTAssertEqual(
+            VaultFolderChip.chips(folders: [work], entries: [filed], keeping: [.unfiled]),
+            [.folder(work.id), .unfiled])
+        XCTAssertEqual(VaultFolderChip.chips(folders: [work], entries: [filed, loose]), [.folder(work.id), .unfiled])
     }
 
-    func testOptionsShowNoFolderOnlyWhenItMeansSomething() {
-        let filed = VaultPayload(itemType: .text, content: "a", folderID: work.id)
-        let loose = VaultPayload(itemType: .text, content: "b")
-        // No folders: just All.
-        XCTAssertEqual(VaultFolderFilter.options(folders: [], entries: [loose]), [.all])
-        // Everything filed: no No Folder chip…
-        XCTAssertEqual(
-            VaultFolderFilter.options(folders: [work, home], entries: [filed]),
-            [.all, .folder(work.id), .folder(home.id)])
-        // …unless it is the open one.
-        XCTAssertEqual(
-            VaultFolderFilter.options(folders: [work], entries: [filed], keeping: .unfiled),
-            [.all, .folder(work.id), .unfiled])
-        XCTAssertEqual(
-            VaultFolderFilter.options(folders: [work], entries: [filed, loose]),
-            [.all, .folder(work.id), .unfiled])
-    }
-
-    func testStepWrapsAndRecoversFromAGoneFolder() {
-        let options: [VaultFolderFilter] = [.all, .folder(work.id), .folder(home.id)]
-        XCTAssertEqual(VaultFolderFilter.all.step(1, in: options), .folder(work.id))
-        XCTAssertEqual(VaultFolderFilter.folder(home.id).step(1, in: options), .all)
-        XCTAssertEqual(VaultFolderFilter.all.step(-1, in: options), .folder(home.id))
-        XCTAssertEqual(VaultFolderFilter.folder(UUID()).step(1, in: options), .all)
-    }
-
-    func testNextFolderIDCyclesThroughNone() {
-        let folders = [work, home]
-        XCTAssertEqual(VaultFolderFilter.nextFolderID(after: nil, step: 1, folders: folders), work.id)
-        XCTAssertEqual(VaultFolderFilter.nextFolderID(after: work.id, step: 1, folders: folders), home.id)
-        XCTAssertNil(VaultFolderFilter.nextFolderID(after: home.id, step: 1, folders: folders))
-        XCTAssertEqual(VaultFolderFilter.nextFolderID(after: nil, step: -1, folders: folders), home.id)
-        XCTAssertNil(VaultFolderFilter.nextFolderID(after: nil, step: 1, folders: []))
+    func testStepAndExtendLikeTheCategoryChips() {
+        let chips: [VaultFolderChip] = [.folder(work.id), .folder(home.id), .unfiled]
+        var selection = VaultFolderSelection()
+        selection.step(1, in: chips)
+        XCTAssertEqual(selection.selected, [.folder(work.id)])
+        selection.step(-1, in: chips)
+        XCTAssertTrue(selection.isEmpty, "back to All")
+        selection.step(-1, in: chips)
+        XCTAssertEqual(selection.selected, [.unfiled], "wraps")
+        var run = VaultFolderSelection.only(.folder(work.id))
+        run.extend(1, in: chips)
+        XCTAssertEqual(run.selected, [.folder(work.id), .folder(home.id)])
     }
 
     func testStartFolder() {
         let folders = [work, home]
-        XCTAssertEqual(VaultStartFolder.all.filter(folders: folders, last: .folder(home.id)), .all)
-        XCTAssertEqual(VaultStartFolder.first.filter(folders: folders, last: nil), .folder(work.id))
-        XCTAssertEqual(VaultStartFolder.first.filter(folders: [], last: nil), .all)
-        XCTAssertEqual(VaultStartFolder.lastUsed.filter(folders: folders, last: .folder(home.id)), .folder(home.id))
-        XCTAssertEqual(VaultStartFolder.lastUsed.filter(folders: folders, last: .unfiled), .unfiled)
-        XCTAssertEqual(VaultStartFolder.lastUsed.filter(folders: folders, last: nil), .all)
-        XCTAssertEqual(VaultStartFolder.lastUsed.filter(folders: folders, last: .folder(UUID())), .all)
+        let last = VaultFolderSelection.only(.folder(home.id))
+        XCTAssertTrue(VaultStartFolder.all.selection(folders: folders, defaultFolderID: home.id, last: last).isEmpty)
+        XCTAssertEqual(
+            VaultStartFolder.first.selection(folders: folders, defaultFolderID: nil, last: nil).selected,
+            [.folder(work.id)])
+        XCTAssertTrue(VaultStartFolder.first.selection(folders: [], defaultFolderID: nil, last: nil).isEmpty)
+        XCTAssertEqual(
+            VaultStartFolder.defaultFolder.selection(folders: folders, defaultFolderID: home.id, last: nil).selected,
+            [.folder(home.id)])
+        XCTAssertTrue(
+            VaultStartFolder.defaultFolder.selection(folders: folders, defaultFolderID: UUID(), last: nil).isEmpty)
+        XCTAssertEqual(
+            VaultStartFolder.lastUsed.selection(folders: folders, defaultFolderID: nil, last: last).selected,
+            [.folder(home.id)])
+        let gone = VaultFolderSelection(selected: [.folder(UUID()), .unfiled])
+        XCTAssertEqual(
+            VaultStartFolder.lastUsed.selection(folders: folders, defaultFolderID: nil, last: gone).selected, [.unfiled])
+        XCTAssertTrue(VaultStartFolder.lastUsed.selection(folders: folders, defaultFolderID: nil, last: nil).isEmpty)
     }
 
     func testStartFolderRawValuesAreStable() {
-        XCTAssertEqual(VaultStartFolder.allCases.map(\.rawValue), ["all", "first", "lastUsed"])
+        XCTAssertEqual(VaultStartFolder.allCases.map(\.rawValue), ["all", "first", "defaultFolder", "lastUsed"])
+    }
+
+    func testDragCarriesOnlyTheID() {
+        let id = UUID()
+        let text = VaultEntryDrag.text(for: id)
+        XCTAssertEqual(VaultEntryDrag.entryID(from: text), id)
+        XCTAssertNil(VaultEntryDrag.entryID(from: id.uuidString), "plain text dropped from elsewhere")
+        XCTAssertNil(VaultEntryDrag.entryID(from: "s3cret"))
     }
 
     func testFolderIndexRoundTripsAndIsNotAnEntry() throws {
@@ -164,7 +188,7 @@ final class VaultManagerFolderTests: XCTestCase {
 
         manager.lock()
         XCTAssertTrue(manager.folders.isEmpty)
-        XCTAssertNil(manager.lastFolderFilter)
+        XCTAssertNil(manager.lastFolderSelection)
 
         let second = await unlocked()
         XCTAssertEqual(second.folders, [VaultFolder(id: id, name: "Bank", icon: .emoji("🏦"), colorHex: "#00FF00")])
@@ -184,53 +208,94 @@ final class VaultManagerFolderTests: XCTestCase {
         XCTAssertEqual(manager.folders.map(\.id), [c, a, b])
         XCTAssertFalse(manager.moveFolder(c, by: -1), "already first")
 
-        guard case .added(let entry) = manager.add(VaultPayload(itemType: .text, content: "pw", folderID: a)) else {
-            return XCTFail("expected an added entry")
-        }
-        XCTAssertEqual(manager.entry(withID: entry)?.folderID, a)
-        manager.lastFolderFilter = .folder(a)
+        guard case .added(let both) = manager.add(VaultPayload(itemType: .text, content: "1", folderIDs: [a, b])),
+              case .added(let onlyA) = manager.add(VaultPayload(itemType: .text, content: "2", folderIDs: [a]))
+        else { return XCTFail("expected added entries") }
+        XCTAssertTrue(manager.setDefaultFolder(a))
+        manager.lastFolderSelection = VaultFolderSelection(selected: [.folder(a), .folder(b)])
 
         XCTAssertTrue(manager.deleteFolder(a))
         XCTAssertEqual(manager.folders.map(\.id), [c, b])
-        XCTAssertNil(manager.entry(withID: entry)?.folderID, "the entry stays, in no folder")
-        XCTAssertEqual(manager.entries.count, 1)
-        XCTAssertNil(manager.lastFolderFilter)
+        XCTAssertEqual(manager.entry(withID: both)?.folderIDs, [b], "keeps its other folder")
+        XCTAssertTrue(manager.entry(withID: onlyA)?.isUnfiled == true, "stays, in no folder")
+        XCTAssertEqual(manager.entries.count, 2)
+        XCTAssertNil(manager.defaultFolderID, "the default went with it")
+        XCTAssertEqual(manager.lastFolderSelection?.selected, [.folder(b)])
 
         manager.lock()
         await manager.unlock()
         XCTAssertEqual(manager.folders.map(\.id), [c, b])
-        XCTAssertNil(manager.entries.first?.folderID)
+        XCTAssertEqual(manager.entry(withID: both)?.folderIDs, [b])
     }
 
-    func testSetFolderOnlyToAnExistingFolder() async throws {
+    func testSeveralFoldersPerEntry() async throws {
         let manager = await unlocked()
         let work = try XCTUnwrap(manager.createFolder(name: "Work"))
+        let home = try XCTUnwrap(manager.createFolder(name: "Home"))
         guard case .added(let entry) = manager.add(VaultPayload(itemType: .text, content: "pw")) else {
             return XCTFail("expected an added entry")
         }
-        XCTAssertFalse(manager.setFolder(entry, to: UUID()))
-        XCTAssertTrue(manager.setFolder(entry, to: work))
-        XCTAssertEqual(manager.entry(withID: entry)?.folderID, work)
-        XCTAssertTrue(manager.setFolder(entry, to: nil))
-        XCTAssertNil(manager.entry(withID: entry)?.folderID)
+        XCTAssertTrue(manager.toggleFolder(work, of: entry))
+        XCTAssertTrue(manager.toggleFolder(home, of: entry))
+        XCTAssertEqual(manager.entry(withID: entry)?.folderIDs, [work, home])
+        XCTAssertTrue(manager.toggleFolder(work, of: entry))
+        XCTAssertEqual(manager.entry(withID: entry)?.folderIDs, [home])
+        XCTAssertFalse(manager.toggleFolder(UUID(), of: entry))
+
+        XCTAssertTrue(manager.addToFolder(work, entry: entry))
+        XCTAssertTrue(manager.addToFolder(work, entry: entry), "already in: nothing changes")
+        XCTAssertEqual(manager.entry(withID: entry)?.folderIDs, [home, work])
+
+        XCTAssertTrue(manager.setFolders(entry, to: [work, UUID(), work]))
+        XCTAssertEqual(manager.entry(withID: entry)?.folderIDs, [work], "unknown ids and repeats dropped")
+        XCTAssertTrue(manager.setFolders(entry, to: []))
+        XCTAssertTrue(manager.entry(withID: entry)?.isUnfiled == true)
+
+        manager.lock()
+        await manager.unlock()
+        XCTAssertTrue(manager.entries.first?.isUnfiled == true)
+    }
+
+    func testNewPasswordsGoIntoTheDefaultFolder() async throws {
+        let manager = await unlocked()
+        let work = try XCTUnwrap(manager.createFolder(name: "Work", isDefault: true))
+        let home = try XCTUnwrap(manager.createFolder(name: "Home"))
+        XCTAssertEqual(manager.defaultFolderID, work, "a later folder doesn't take it over")
+
+        guard case .added(let filed) = manager.add(VaultPayload(itemType: .text, content: "1"), intoDefaultFolder: true),
+              case .added(let named) = manager.add(
+                VaultPayload(itemType: .text, content: "2", folderIDs: [home]), intoDefaultFolder: true),
+              case .added(let plain) = manager.add(VaultPayload(itemType: .text, content: "3"))
+        else { return XCTFail("expected added entries") }
+        XCTAssertEqual(manager.entry(withID: filed)?.folderIDs, [work])
+        XCTAssertEqual(manager.entry(withID: named)?.folderIDs, [home], "a named folder wins")
+        XCTAssertTrue(manager.entry(withID: plain)?.isUnfiled == true, "only when asked")
+
+        XCTAssertFalse(manager.setDefaultFolder(UUID()))
+        XCTAssertTrue(manager.setDefaultFolder(home))
+        manager.lock()
+        XCTAssertNil(manager.defaultFolderID)
+        await manager.unlock()
+        XCTAssertEqual(manager.defaultFolderID, home, "sealed with the folders")
+        XCTAssertTrue(manager.setDefaultFolder(nil))
+        XCTAssertNil(manager.defaultFolderID)
     }
 
     func testAddDropsAnUnknownFolder() async {
         let manager = await unlocked()
-        guard case .added(let entry) = manager.add(VaultPayload(itemType: .text, content: "pw", folderID: UUID())) else {
-            return XCTFail("expected an added entry")
-        }
-        XCTAssertNil(manager.entry(withID: entry)?.folderID)
+        guard case .added(let entry) = manager.add(VaultPayload(itemType: .text, content: "pw", folderIDs: [UUID()]))
+        else { return XCTFail("expected an added entry") }
+        XCTAssertTrue(manager.entry(withID: entry)?.isUnfiled == true)
     }
 
     func testMoveAmongAFoldersEntries() async throws {
         let manager = await unlocked()
         let work = try XCTUnwrap(manager.createFolder(name: "Work"))
-        for (text, folder) in [("a", work), ("b", nil), ("c", work)] as [(String, UUID?)] {
-            _ = manager.add(VaultPayload(itemType: .text, content: text, folderID: folder))
+        for (text, folders) in [("a", [work]), ("b", []), ("c", [work])] as [(String, [UUID])] {
+            _ = manager.add(VaultPayload(itemType: .text, content: text, folderIDs: folders))
         }
         let c = try XCTUnwrap(manager.entries.first { $0.content == "c" }?.id)
-        let visible = manager.entries.filter { $0.folderID == work }.map(\.id)
+        let visible = manager.entries.filter { $0.isIn(folder: work) }.map(\.id)
         XCTAssertTrue(manager.move(c, by: -1, among: visible))
         XCTAssertEqual(manager.entries.map(\.content), ["c", "a", "b"])
         XCTAssertEqual(manager.entries.map(\.orderIndex), [0, 1, 2])
@@ -264,30 +329,57 @@ final class VaultManagerFolderTests: XCTestCase {
 
     // MARK: - The editors
 
-    func testEntryEditorFilesIntoAFolderOnSave() async throws {
+    func testEntryEditorTogglesFoldersAndSavesThem() async throws {
         let manager = await unlocked()
         let work = try XCTUnwrap(manager.createFolder(name: "Work"))
         let home = try XCTUnwrap(manager.createFolder(name: "Home"))
-        for (text, folder) in [("a", work), ("b", nil), ("c", work)] as [(String, UUID?)] {
-            _ = manager.add(VaultPayload(itemType: .text, content: text, folderID: folder))
+        for (text, folders) in [("a", [work]), ("b", []), ("c", [work])] as [(String, [UUID])] {
+            _ = manager.add(VaultPayload(itemType: .text, content: text, folderIDs: folders))
         }
         let c = try XCTUnwrap(manager.entries.first { $0.content == "c" })
         let model = QPVaultEditorModel(entry: c, vaultManager: manager) {
-            manager.entries.filter { $0.folderID == work }.map(\.id)
+            manager.entries.filter { $0.isIn(folder: work) }.map(\.id)
         }
         // Counted among the open folder's entries.
         XCTAssertEqual(model.position, 1)
         XCTAssertEqual(model.count, 2)
 
-        model.stepFolder(by: 1)
-        XCTAssertEqual(model.folderID, home)
-        XCTAssertEqual(manager.entry(withID: c.id)?.folderID, work, "only on save")
-        model.stepFolder(by: 1)
-        XCTAssertNil(model.folderID)
-        model.stepFolder(by: -1)
-        XCTAssertEqual(model.folder?.name, "Home")
+        model.toggleFolder(number: 2)
+        XCTAssertEqual(model.folderIDs, [work, home])
+        XCTAssertEqual(manager.entry(withID: c.id)?.folderIDs, [work], "only on save")
+        model.toggleFolder(number: 1)
+        model.toggleFolder(number: 9)  // no ninth folder: nothing
+        XCTAssertEqual(model.folderIDs, [home])
         model.save()
-        XCTAssertEqual(manager.entry(withID: c.id)?.folderID, home)
+        XCTAssertEqual(manager.entry(withID: c.id)?.folderIDs, [home])
+
+        model.clearFolders()
+        model.save()
+        XCTAssertTrue(manager.entry(withID: c.id)?.isUnfiled == true)
+    }
+
+    func testTheFirstNewFolderIsTheDefault() async throws {
+        let manager = await unlocked()
+        let first = QPVaultFolderEditorModel(folder: nil, vaultManager: manager)
+        XCTAssertTrue(first.isDefault, "checked for the first folder")
+        first.name = "Work"
+        let work = try XCTUnwrap(first.save())
+        XCTAssertEqual(manager.defaultFolderID, work)
+
+        let second = QPVaultFolderEditorModel(folder: nil, vaultManager: manager)
+        XCTAssertFalse(second.isDefault)
+        second.name = "Home"
+        let home = try XCTUnwrap(second.save())
+        XCTAssertEqual(manager.defaultFolderID, work)
+
+        let editHome = QPVaultFolderEditorModel(
+            folder: try XCTUnwrap(manager.folders.first { $0.id == home }), vaultManager: manager)
+        editHome.isDefault = true
+        _ = editHome.save()
+        XCTAssertEqual(manager.defaultFolderID, home)
+        editHome.isDefault = false
+        _ = editHome.save()
+        XCTAssertNil(manager.defaultFolderID)
     }
 
     func testFolderEditorCreatesMovesAndDeletes() async throws {

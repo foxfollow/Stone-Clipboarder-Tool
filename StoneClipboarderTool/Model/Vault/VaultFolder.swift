@@ -10,7 +10,7 @@ import Foundation
 /// A folder of Passwords entries. Folders are vault content like the
 /// entries: their names can say what is stored, so they are sealed into
 /// `Vault/folders.sctv` (`VaultFolderIndex`) and exist only while the vault
-/// is unlocked. An entry is in at most one folder (`VaultPayload.folderID`).
+/// is unlocked. An entry can be in several folders (`VaultPayload.folderIDs`).
 struct VaultFolder: Codable, Equatable, Identifiable, Sendable {
     var id: UUID
     var name: String
@@ -28,60 +28,59 @@ struct VaultFolder: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-/// Everything sealed into `folders.sctv`: the folders in bar order.
-/// A struct, not a bare array, so later fields decode as optional.
+/// Everything sealed into `folders.sctv`. A struct, not a bare array, so
+/// later fields decode as optional.
 struct VaultFolderIndex: Codable, Equatable, Sendable {
+    /// In bar order; the first is the leftmost.
     var folders: [VaultFolder] = []
+    /// Where new passwords go (⌥K); nil = no folder.
+    var defaultFolderID: UUID?
 }
 
-/// What the Passwords tab lists: every entry, one folder, or the entries
-/// in no folder.
-enum VaultFolderFilter: Hashable, Sendable {
-    case all
+/// A folder chip on the Passwords tab. No chip on means All.
+enum VaultFolderChip: Hashable, Sendable {
     case folder(UUID)
+    /// Entries in no folder.
     case unfiled
 
     func matches(_ entry: VaultPayload) -> Bool {
         switch self {
-        case .all: return true
-        case .folder(let id): return entry.folderID == id
-        case .unfiled: return entry.folderID == nil
+        case .folder(let id): return entry.isIn(folder: id)
+        case .unfiled: return entry.isUnfiled
         }
     }
 
-    /// The folder an entry added from here goes into.
-    var folderID: UUID? {
-        if case .folder(let id) = self { return id }
-        return nil
-    }
-
-    /// The chips of the bar, in order: All, each folder, then No Folder
-    /// while there are folders and some entry is in none, or while it is
-    /// open (`keeping`), so filing its last entry doesn't drop the chip.
-    static func options(
-        folders: [VaultFolder], entries: [VaultPayload], keeping open: VaultFolderFilter? = nil
-    ) -> [VaultFolderFilter] {
-        var options: [VaultFolderFilter] = [.all]
-        options += folders.map { .folder($0.id) }
-        if !folders.isEmpty, open == .unfiled || entries.contains(where: { $0.folderID == nil }) {
-            options.append(.unfiled)
+    /// The chips of the bar after All, in order: each folder, then No Folder
+    /// while there are folders and some entry is in none, or while it is on
+    /// (`keeping`), so filing its last entry doesn't drop the chip.
+    static func chips(
+        folders: [VaultFolder], entries: [VaultPayload], keeping selected: Set<VaultFolderChip> = []
+    ) -> [VaultFolderChip] {
+        var chips: [VaultFolderChip] = folders.map { .folder($0.id) }
+        if !folders.isEmpty, selected.contains(.unfiled) || entries.contains(where: \.isUnfiled) {
+            chips.append(.unfiled)
         }
-        return options
+        return chips
+    }
+}
+
+/// The folder chips that are on (⌥←/→, ⌥⇧←/→, click, ⇧-click).
+typealias VaultFolderSelection = ChipSelectionOf<VaultFolderChip>
+
+extension ChipSelectionOf where Chip == VaultFolderChip {
+    /// Nothing on lists every entry; otherwise an entry in any chip that is on.
+    func matches(_ entry: VaultPayload) -> Bool {
+        selected.isEmpty || selected.contains { $0.matches(entry) }
     }
 
-    /// ⌥← / ⌥→: the neighbor in `options`, wrapping around. A filter that
-    /// is gone (deleted folder) starts again from All.
-    func step(_ step: Int, in options: [VaultFolderFilter]) -> VaultFolderFilter {
-        guard !options.isEmpty else { return .all }
-        guard let index = options.firstIndex(of: self) else { return .all }
-        return options[(index + step % options.count + options.count) % options.count]
+    /// Only `chip` on.
+    static func only(_ chip: VaultFolderChip) -> Self {
+        Self(selected: [chip], cursor: chip, anchor: nil)
     }
 
-    /// The folder after `current` for ⌥F in the entry editor: none, then each
-    /// folder in order, wrapping (backwards with a negative step).
-    static func nextFolderID(after current: UUID?, step: Int, folders: [VaultFolder]) -> UUID? {
-        let ids: [UUID?] = [nil] + folders.map(\.id)
-        let index = ids.firstIndex(of: current) ?? 0
-        return ids[(index + step % ids.count + ids.count) % ids.count]
+    /// The one folder on, if exactly one folder is.
+    var singleFolderID: UUID? {
+        guard selected.count == 1, case .folder(let id) = selected.first else { return nil }
+        return id
     }
 }

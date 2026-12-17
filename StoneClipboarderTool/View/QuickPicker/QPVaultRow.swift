@@ -16,8 +16,8 @@ struct QPVaultRow: View {
     var showsEye = true
     /// ⌃1…⌃9 pastes this entry; set only while ⌃ is held.
     var pasteNumber: Int?
-    /// Its folder, shown as a small tag; nil while a folder is open.
-    var folder: VaultFolder?
+    /// Its folders, shown as small tags (the open one left out).
+    var folders: [VaultFolder] = []
 
     var body: some View {
         HStack(spacing: 12) {
@@ -31,8 +31,14 @@ struct QPVaultRow: View {
                     Text(entry.displayName)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    if let folder {
+                    ForEach(folders.prefix(2)) { folder in
                         folderTag(folder)
+                    }
+                    if folders.count > 2 {
+                        Text("+\(folders.count - 2)")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .help(folders.dropFirst(2).map(\.name).joined(separator: ", "))
                     }
                 }
                 secondLine

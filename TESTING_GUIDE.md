@@ -234,18 +234,36 @@ all pins, ⌃⌥M save the clipboard to the history.
       the panel is open), and the panel doesn't come back when the picker
       opens again.
 - [ ] Folders: the unlocked tab shows All, the folders and (while some
-      entry is in none) No Folder, with counts. ⌥←/⌥→ and clicks switch;
-      ⌃1…⌃9, ⏎, search and ⌥↑/⌥↓ in ⌥E work on the open folder only.
-      ⌥N (or +) makes a folder and opens it; an empty name keeps the card.
-      ⌥F edits the open folder: rename, icon, color, ⌥↑/⌥↓ and Make First
-      move it in the bar, ⌃⌥⌫ asks, ⏎ deletes and its entries go to No
-      Folder. Under All, rows show their folder tag. In ⌥E on an entry,
-      ⌥F / ⌥⇧F step its folder (saved with ⏎, Esc keeps the old one);
-      the row's context menu has Move to Folder. ⌥K from another tab lands
-      in no folder and the tab switches to show it. Settings → Passwords →
-      "Open the Passwords tab in": All / the first folder / the folder used
-      last (forgotten on lock). Lock and unlock: folders come back; the
-      vault folder has `folders.sctv` and no plaintext names.
+      entry is in none) No Folder, with counts; a dot marks the folder new
+      passwords go into. ⌥←/⌥→ and clicks open one, ⌥⇧←/⌥⇧→ and ⇧-click
+      several (an entry in any of them shows). ⌃1…⌃9, ⏎ and ⌥↑/⌥↓ in ⌥E
+      work on what is listed. Typing searches every folder; with "Search
+      every folder" off, only the open ones.
+- [ ] ⌥N (or +) makes a folder and opens it; an empty name keeps the card.
+      The first folder's "New passwords go into this folder" is checked,
+      later ones aren't. ⌥F edits the open folder: rename, icon, color,
+      ⌥↑/⌥↓ and Make First move it in the bar, ⌃⌥⌫ asks, ⏎ deletes; its
+      entries keep their other folders or go to No Folder.
+- [ ] One entry in several folders: ⌥1…⌥9 on a selected row put it into
+      folder 1…9 or take it out (also on a Ukrainian layout); in ⌥E the
+      folder chips and ⌥1…⌥9 toggle, saved with ⏎, Esc keeps the old ones;
+      the row's context menu → Folders has checkmarks and No Folder.
+      Dragging a row onto a folder chip adds it there, onto No Folder takes
+      it out of every folder; nothing of the secret is dragged (dropping a
+      row into TextEdit gives only an id). Rows show tags of their folders
+      (not the one open), "+n" past two.
+- [ ] ⌥K from another tab puts the new password into the default folder
+      and the tab switches to show it.
+- [ ] Settings → Passwords → Folders: "Open the Passwords tab in" (All,
+      first folder, the folder for new passwords, the one used last,
+      forgotten on lock), "Search every folder", and, locked, an unlock
+      button (Touch ID, or the password field in password mode). Unlocked:
+      "New passwords go into", the list with ⌥ numbers, counts, the
+      default button, up/down, Edit… (sheet), delete (asks). Changes show
+      in an open Quick Picker. Locking closes the sheet and hides the
+      list. Every row is found by the Settings search.
+- [ ] Lock and unlock: folders, the default and every entry's folders come
+      back; the vault folder has `folders.sctv` and no plaintext names.
 - [ ] ⌥E on an entry: rename, ⌥↑/⌥↓ reorder, ⌃⌥⌫ (or ⌃⌥⌦; also straight from the list) asks, ⏎ deletes, Esc keeps it; pressing it twice only asks again, ⌥⌫ deletes a word of the title. ⌥L locks.
 - [ ] Locking the screen (⌃⌘Q), sleep and the screen saver lock the tab.
       Reopening the picker within the relock time (default 1 h after the

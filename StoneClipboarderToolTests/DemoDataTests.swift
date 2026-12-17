@@ -68,9 +68,11 @@ final class DemoVaultTests: XCTestCase {
         // Folders, with entries in each and one in none.
         XCTAssertEqual(vault.folders.map(\.name), DemoData.vaultFolders.map(\.name))
         for folder in vault.folders {
-            XCTAssertTrue(vault.entries.contains { $0.folderID == folder.id }, folder.name)
+            XCTAssertTrue(vault.entries.contains { $0.isIn(folder: folder.id) }, folder.name)
         }
-        XCTAssertTrue(vault.entries.contains { $0.folderID == nil })
+        XCTAssertTrue(vault.entries.contains(where: \.isUnfiled))
+        XCTAssertTrue(vault.entries.contains { ($0.folderIDs?.count ?? 0) > 1 }, "one in two folders")
+        XCTAssertEqual(vault.defaultFolderID, vault.folders.first?.id)
     }
 
     func testTheDemoAuthenticatorRefusesOutsideDemoMode() async {
