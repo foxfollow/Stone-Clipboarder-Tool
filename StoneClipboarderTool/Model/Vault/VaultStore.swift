@@ -80,6 +80,37 @@ struct VaultStore {
         try FileManager.default.removeItem(at: url)
     }
 
+    // MARK: - Folders
+
+    /// The sealed folder list. Not a UUID name, so `entryFiles` skips it
+    /// and folders alone don't count as stored entries.
+    var foldersURL: URL {
+        root.appendingPathComponent("folders.\(Self.fileExtension)")
+    }
+
+    enum FoldersLoad: Equatable {
+        case loaded(VaultFolderIndex)
+        /// No file yet: no folders.
+        case missing
+        /// The file is there but doesn't open with this key. Left on disk.
+        case unreadable
+    }
+
+    func loadFolders(with key: SymmetricKey) -> FoldersLoad {
+        guard let data = try? Data(contentsOf: foldersURL) else { return .missing }
+        guard let index = try? VaultCrypto.openFolders(data, with: key) else { return .unreadable }
+        return .loaded(index)
+    }
+
+    func saveFolders(_ index: VaultFolderIndex, with key: SymmetricKey) throws {
+        let fileManager = FileManager.default
+        try fileManager.createDirectory(
+            at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let sealed = try VaultCrypto.seal(index, with: key)
+        try sealed.write(to: foldersURL, options: .atomic)
+        try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: foldersURL.path)
+    }
+
     // MARK: - Fingerprints
 
     /// `VaultFingerprint`s of every entry, one per line; readable while the

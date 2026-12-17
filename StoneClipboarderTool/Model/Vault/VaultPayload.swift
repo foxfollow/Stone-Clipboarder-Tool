@@ -30,6 +30,9 @@ struct VaultPayload: Codable, Equatable, Identifiable, Sendable {
     var icon: CategoryIcon?
     /// "#RRGGBB" for the icon; nil = the type's color.
     var colorHex: String?
+    /// The `VaultFolder` it is in; nil = none. Optional, so entries sealed
+    /// before folders still decode.
+    var folderID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -43,7 +46,8 @@ struct VaultPayload: Codable, Equatable, Identifiable, Sendable {
         createdAt: Date = Date(),
         orderIndex: Int = 0,
         icon: CategoryIcon? = nil,
-        colorHex: String? = nil
+        colorHex: String? = nil,
+        folderID: UUID? = nil
     ) {
         self.id = id
         self.itemType = itemType
@@ -57,6 +61,7 @@ struct VaultPayload: Codable, Equatable, Identifiable, Sendable {
         self.orderIndex = orderIndex
         self.icon = icon
         self.colorHex = colorHex
+        self.folderID = folderID
     }
 
     /// Copies a history item's content and title. Returns nil when the item
