@@ -93,6 +93,15 @@ final class VaultFolderModelTests: XCTestCase {
         XCTAssertEqual(VaultStartFolder.allCases.map(\.rawValue), ["all", "first", "defaultFolder", "lastUsed"])
     }
 
+    func testLightChipColorsGetDarkText() {
+        XCTAssertTrue(CategoryChipView.prefersDarkText(on: NSColor(srgbRed: 1, green: 0.88, blue: 0.82, alpha: 1)))
+        XCTAssertTrue(CategoryChipView.prefersDarkText(on: .white))
+        XCTAssertTrue(CategoryChipView.prefersDarkText(on: NSColor(srgbRed: 1, green: 0.84, blue: 0.04, alpha: 1)))
+        XCTAssertFalse(CategoryChipView.prefersDarkText(on: NSColor(srgbRed: 0.04, green: 0.52, blue: 1, alpha: 1)))
+        XCTAssertFalse(CategoryChipView.prefersDarkText(on: NSColor(srgbRed: 1, green: 0.62, blue: 0.04, alpha: 1)))
+        XCTAssertFalse(CategoryChipView.prefersDarkText(on: .black))
+    }
+
     func testDragCarriesOnlyTheID() {
         let id = UUID()
         let text = VaultEntryDrag.text(for: id)
