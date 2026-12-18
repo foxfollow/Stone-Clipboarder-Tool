@@ -35,6 +35,20 @@ final class QuickPickerFocusTests: XCTestCase {
             settingsBecameKey: true), .previousApp, "closed meanwhile")
     }
 
+    func testFocusThatMovedToAnotherAppStaysThere() {
+        // A click on another app, or Quick Look's "Open with Preview":
+        // re-activating the app from before would cover the new one.
+        for visible in [false, true] {
+            XCTAssertEqual(QuickPickerWindowManager.focusAfterClosing(
+                settingsVisible: visible, settingsWasVisibleAtOpen: false, previousAppIsSelf: true,
+                settingsBecameKey: true, focusMovedAway: true), .unchanged)
+        }
+    }
+
+    func testPreviewsFloatAboveThePicker() {
+        XCTAssertGreaterThan(QPQuickLookCoordinator.previewLevel.rawValue, NSWindow.Level.floating.rawValue)
+    }
+
     func testOpenSettingsPutTheAppInTheDock() {
         XCTAssertEqual(SettingsWindow.activationPolicy(showMainWindow: false, settingsOpen: true), .regular)
         XCTAssertEqual(SettingsWindow.activationPolicy(showMainWindow: false, settingsOpen: false), .accessory)

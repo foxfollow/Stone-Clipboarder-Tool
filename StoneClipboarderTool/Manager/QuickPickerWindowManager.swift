@@ -327,7 +327,11 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
         setupSettingsKeyObserver()
     }
 
-    func hideQuickPicker() {
+    /// `focusMovedAway`: another app took the focus (a click on it, Quick
+    /// Look's "Open with…" launching an app). Then nothing is activated:
+    /// handing the focus back to the app from before the picker would put
+    /// it over the app the user just went to.
+    func hideQuickPicker(focusMovedAway: Bool = false) {
         pendingQLDismiss?.cancel()
         pendingQLDismiss = nil
         removeResignActiveObserver()
@@ -353,13 +357,16 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
             settingsVisible: settingsWindow != nil,
             settingsWasVisibleAtOpen: settingsWasVisibleAtOpen,
             previousAppIsSelf: previousApp?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
-            settingsBecameKey: settingsBecameKey
+            settingsBecameKey: settingsBecameKey,
+            focusMovedAway: focusMovedAway
         ) {
         case .settings:
             NSApp.activate(ignoringOtherApps: true)
             settingsWindow?.makeKeyAndOrderFront(nil)
         case .previousApp:
             previousApp?.activate(options: [])
+        case .unchanged:
+            break
         }
         previousApp = nil
         settingsWasVisibleAtOpen = false
@@ -611,7 +618,8 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
                 self.pendingQLDismiss?.cancel()
                 let work = DispatchWorkItem { [weak self] in
                     self?.pendingQLDismiss = nil
-                    self?.hideQuickPicker()
+                    // Maybe "Open with…": the app it launches comes forward.
+                    self?.hideQuickPicker(focusMovedAway: true)
                 }
                 self.pendingQLDismiss = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
@@ -623,7 +631,8 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
                 return
             }
 
-            self.hideQuickPicker()
+            // The clicked app takes the focus itself.
+            self.hideQuickPicker(focusMovedAway: true)
         }
     }
 
@@ -725,7 +734,7 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
                         // clicked), and the picker closes with it.
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                             guard !self.keepsPickerOpen else { return }
-                            self.hideQuickPicker()
+                            self.hideQuickPicker(focusMovedAway: true)
                         }
                     }
                 }
@@ -793,16 +802,21 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
     enum FocusAfterClosing: Equatable {
         case settings
         case previousApp
+        /// Another app has the focus already: leave it there.
+        case unchanged
     }
 
     /// Where focus goes when the picker closes. Settings keeps it when the
     /// user was in Settings, opened them from the picker, or turned to them
     /// while it was open (⌘, or a click). Settings merely open behind
-    /// another app don't: a paste goes to that app.
+    /// another app don't: a paste goes to that app. When another app took
+    /// the focus (`focusMovedAway`) nothing changes, or the app from before
+    /// the picker would cover the one the user just went to.
     nonisolated static func focusAfterClosing(
         settingsVisible: Bool, settingsWasVisibleAtOpen: Bool, previousAppIsSelf: Bool,
-        settingsBecameKey: Bool = false
+        settingsBecameKey: Bool = false, focusMovedAway: Bool = false
     ) -> FocusAfterClosing {
+        if focusMovedAway { return .unchanged }
         guard settingsVisible else { return .previousApp }
         return previousAppIsSelf || !settingsWasVisibleAtOpen || settingsBecameKey ? .settings : .previousApp
     }

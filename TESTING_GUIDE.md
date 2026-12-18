@@ -154,6 +154,12 @@ all pins, ⌃⌥M save the clipboard to the history.
       10 minutes later without another preview; `$TMPDIR/StoneClipboarderTool/Open/`
       (Open in TextEdit / Preview) is gone after 60 s, and both at quit and
       the next launch.
+- [ ] The preview stays above the picker: open it, click a row, arrow
+      through items, also with the picker on a second display. Quick Look's
+      "Open with Preview" (with a browser frontmost before the picker):
+      the picker closes and Preview comes to the front, the browser stays
+      behind it. A click on another app closes the picker and leaves that
+      app in front; Esc or a paste still returns to the app from before.
 - [ ] ⌥Space toggles favorite, ⌥P pins the selection.
 - [ ] ⌥E (also on a Ukrainian layout, and from the row's context menu)
       opens the editor over the list: type a title with spaces and arrows
