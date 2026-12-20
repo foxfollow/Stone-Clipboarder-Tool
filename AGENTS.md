@@ -60,7 +60,7 @@ global hotkeys and CGEvent posts the paste keystrokes.
    A locked vault answers nothing about its content by default
    (`vaultCopyDetection` = while unlocked); a lock always wins over an
    unlock in flight (`lockGeneration`); a key is never created while
-   entry files exist.
+   entry files or `folders.sctv` exist.
 9. **Pins render from snapshots.** Never read `PinnedItemConfig`'s
    external-storage fields in a SwiftUI body; `PinViewState` copies them
    once.

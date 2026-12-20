@@ -88,6 +88,12 @@ struct VaultStore {
         root.appendingPathComponent("folders.\(Self.fileExtension)")
     }
 
+    /// Whether the folder list exists, without opening it. Like an entry
+    /// file, it means a key must not be made anew.
+    var hasFolders: Bool {
+        FileManager.default.fileExists(atPath: foldersURL.path)
+    }
+
     enum FoldersLoad: Equatable {
         case loaded(VaultFolderIndex)
         /// No file yet: no folders.
