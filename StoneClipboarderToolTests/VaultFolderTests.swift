@@ -350,6 +350,68 @@ final class VaultManagerFolderTests: XCTestCase {
         XCTAssertEqual(manager.entry(withID: id)?.title, "Bank")
     }
 
+    func testAFailedReadOfTheFoldersIsNotTakenForNoFolders() async throws {
+        let manager = await unlocked()
+        let work = try XCTUnwrap(manager.createFolder(name: "Work"))
+        guard case .added(let id) = manager.add(VaultPayload(itemType: .text, content: "pw", folderIDs: [work])) else {
+            return XCTFail("not added")
+        }
+        manager.lock()
+        let path = VaultStore(root: root).foldersURL.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+
+        await manager.unlock()
+        XCTAssertNil(manager.createFolder(name: "New"), "would replace the file")
+        XCTAssertTrue(manager.rename(id, to: "Bank"))
+        manager.lock()
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+        await manager.unlock()
+        XCTAssertEqual(manager.folders.map(\.id), [work])
+        XCTAssertEqual(manager.entry(withID: id)?.folderIDs, [work])
+    }
+
+    func testAFailedFolderDeletionChangesNothing() async throws {
+        let manager = await unlocked()
+        let work = try XCTUnwrap(manager.createFolder(name: "Work", isDefault: true))
+        guard case .added(let id) = manager.add(VaultPayload(itemType: .text, content: "pw", folderIDs: [work])) else {
+            return XCTFail("not added")
+        }
+        // Only the folder list can't be replaced; entries still could be.
+        let path = VaultStore(root: root).foldersURL.path
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path) }
+
+        let editor = QPVaultFolderEditorModel(folder: manager.folders.first, vaultManager: manager)
+        XCTAssertFalse(editor.confirmDelete())
+        XCTAssertNotNil(editor.message, "the card says so")
+        manager.lock()
+        await manager.unlock()
+        XCTAssertEqual(manager.folders.map(\.id), [work])
+        XCTAssertEqual(manager.defaultFolderID, work)
+        XCTAssertEqual(manager.entry(withID: id)?.folderIDs, [work], "still in its folder on disk")
+    }
+
+    func testAnEntryThatCannotBeSavedDoesNotStopTheFolderDeletion() async throws {
+        let manager = await unlocked()
+        let work = try XCTUnwrap(manager.createFolder(name: "Work"))
+        guard case .added(let id) = manager.add(VaultPayload(itemType: .text, content: "pw", folderIDs: [work])) else {
+            return XCTFail("not added")
+        }
+        let file = try XCTUnwrap(
+            FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+                .first { $0.lastPathComponent.uppercased().hasPrefix(id.uuidString) })
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path) }
+
+        XCTAssertTrue(manager.deleteFolder(work))
+        XCTAssertNil(manager.entry(withID: id)?.folderIDs)
+        manager.lock()
+        await manager.unlock()
+        XCTAssertTrue(manager.folders.isEmpty)
+        XCTAssertNil(manager.entry(withID: id)?.folderIDs, "the id left on disk is ignored")
+    }
+
     func testAMissingKeyIsNotReplacedWhileFoldersExist() async throws {
         let manager = await unlocked()
         _ = manager.createFolder(name: "Work")

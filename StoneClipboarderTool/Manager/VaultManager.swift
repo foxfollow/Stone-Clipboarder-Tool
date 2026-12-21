@@ -681,9 +681,15 @@ final class VaultManager: ObservableObject {
     }
 
     /// Deletes a folder; its entries stay, in their other folders or none.
+    /// The list is saved first: if that fails nothing has changed, and an
+    /// entry that can't be saved afterwards only keeps an id that
+    /// `reloadEntries` ignores.
     @discardableResult
     func deleteFolder(_ id: UUID) -> Bool {
-        guard isUnlocked, let key, foldersWritable, folders.contains(where: { $0.id == id }) else { return false }
+        guard isUnlocked, let key, folders.contains(where: { $0.id == id }),
+              saveFolders(
+                folders.filter { $0.id != id }, defaultFolderID: defaultFolderID == id ? nil : defaultFolderID)
+        else { return false }
         for index in entries.indices where entries[index].isIn(folder: id) {
             var entry = entries[index]
             let rest = (entry.folderIDs ?? []).filter { $0 != id }
@@ -691,9 +697,8 @@ final class VaultManager: ObservableObject {
             do {
                 try store.save(entry, with: key)
             } catch {
-                ErrorLogger.shared.log("Failed to take entries out of a vault folder", category: "Vault", error: error)
-                reloadEntries()
-                return false
+                ErrorLogger.shared.log(
+                    "Failed to take an entry out of a deleted vault folder", category: "Vault", error: error)
             }
             entries[index] = entry
         }
@@ -701,8 +706,7 @@ final class VaultManager: ObservableObject {
             last.keep(only: Array(last.selected).filter { $0 != .folder(id) })
             lastFolderSelection = last
         }
-        return saveFolders(
-            folders.filter { $0.id != id }, defaultFolderID: defaultFolderID == id ? nil : defaultFolderID)
+        return true
     }
 
     /// `ids` without unknown folders or repeats, in their order.

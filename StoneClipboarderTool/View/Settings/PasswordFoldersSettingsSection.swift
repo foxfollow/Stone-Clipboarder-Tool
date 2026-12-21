@@ -16,6 +16,7 @@ struct PasswordFoldersSettingsSection: View {
     @State private var password = ""
     @State private var sheet: FolderSheetTarget?
     @State private var folderToDelete: VaultFolder?
+    @State private var deleteFailed = false
 
     var body: some View {
         Section("Folders") {
@@ -60,12 +61,19 @@ struct PasswordFoldersSettingsSection: View {
             titleVisibility: .visible
         ) {
             Button("Delete Folder", role: .destructive) {
-                if let folder = folderToDelete { vaultManager.deleteFolder(folder.id) }
+                if let folder = folderToDelete { deleteFailed = !vaultManager.deleteFolder(folder.id) }
                 folderToDelete = nil
             }
             Button("Cancel", role: .cancel) { folderToDelete = nil }
         } message: {
             Text("Its passwords stay: in their other folders, or in none.")
+        }
+        // A folder name may not stay on screen once the vault locks.
+        .onChange(of: vaultManager.isUnlocked) { _, unlocked in
+            guard !unlocked else { return }
+            folderToDelete = nil
+            deleteFailed = false
+            password = ""
         }
     }
 
@@ -145,6 +153,12 @@ struct PasswordFoldersSettingsSection: View {
         }
         .settingsAnchor("passwords.folders")
 
+        if deleteFailed {
+            Text("Couldn't delete the folder.")
+                .font(.caption)
+                .foregroundColor(.red)
+        }
+
         HStack {
             Button("New Folder…") { sheet = FolderSheetTarget(folder: nil) }
             Spacer()
@@ -195,7 +209,10 @@ struct PasswordFoldersSettingsSection: View {
                 .disabled(index == vaultManager.folders.count - 1)
                 .help("Later (further right)")
             Button("Edit…") { sheet = FolderSheetTarget(folder: folder) }
-            Button(role: .destructive) { folderToDelete = folder } label: { Image(systemName: "trash") }
+            Button(role: .destructive) {
+                deleteFailed = false
+                folderToDelete = folder
+            } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
                 .help("Delete the folder; its passwords stay")
         }

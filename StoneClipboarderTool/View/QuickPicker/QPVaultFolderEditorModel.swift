@@ -91,7 +91,11 @@ final class QPVaultFolderEditorModel: ObservableObject {
     func confirmDelete() -> Bool {
         isConfirmingDelete = false
         guard let folderID else { return true }
-        return vaultManager.deleteFolder(folderID)
+        guard vaultManager.deleteFolder(folderID) else {
+            message = "Couldn't delete the folder."
+            return false
+        }
+        return true
     }
 
     func requestDelete() {

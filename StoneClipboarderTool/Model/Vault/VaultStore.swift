@@ -98,12 +98,22 @@ struct VaultStore {
         case loaded(VaultFolderIndex)
         /// No file yet: no folders.
         case missing
-        /// The file is there but doesn't open with this key. Left on disk.
+        /// The file is there but can't be read, or doesn't open with this
+        /// key. Left on disk.
         case unreadable
     }
 
     func loadFolders(with key: SymmetricKey) -> FoldersLoad {
-        guard let data = try? Data(contentsOf: foldersURL) else { return .missing }
+        let data: Data
+        do {
+            data = try Data(contentsOf: foldersURL)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return .missing
+        } catch {
+            // Taken for "no folders", the next save would replace the file
+            // and take every entry out of its folders.
+            return .unreadable
+        }
         guard let index = try? VaultCrypto.openFolders(data, with: key) else { return .unreadable }
         return .loaded(index)
     }
