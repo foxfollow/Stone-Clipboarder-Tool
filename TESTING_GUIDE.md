@@ -137,7 +137,8 @@ all pins, ⌃⌥M save the clipboard to the history.
       removes the icon. Still right after a restart (login item).
 - [ ] ⌥⏎ on an image pastes its recognized text (OCR).
 - [ ] ⌘⇧⏎ types text out key by key; Esc stops it and doesn't reach the
-      target app (a dialog there stays open). Try a terminal, a
+      target app (a dialog there stays open), also in the middle of a long
+      run of capitals or !@#, while ⇧ is held for them. Try a terminal, a
       remote desktop, a vSphere web console in Safari and in Chrome, and a
       Ukrainian keyboard layout: Latin letters, capitals and !@# arrive
       correctly. The typed item moves to the top of the history, but the
@@ -165,6 +166,10 @@ all pins, ⌃⌥M save the clipboard to the history.
       A click on the Dock background or another app's menu bar icon closes
       the picker and, a moment later, the app from before has the keyboard
       again (typing reaches it).
+- [ ] With Settings open behind another app, open the picker and click this
+      app's Dock icon: Settings come to the front and stay there. ⌘Tab away
+      from the picker and back at once: the keyboard works, in the picker
+      or in the app in front.
 - [ ] ⌥Space toggles favorite, ⌥P pins the selection.
 - [ ] ⌥E (also on a Ukrainian layout, and from the row's context menu)
       opens the editor over the list: type a title with spaces and arrows
@@ -263,6 +268,11 @@ all pins, ⌃⌥M save the clipboard to the history.
       it out of every folder; nothing of the secret is dragged (dropping a
       row into TextEdit gives only an id). Rows show tags of their folders
       (not the one open), "+n" past two.
+- [ ] In an open folder with a preview showing, ⌥1…⌥9 takes the selected
+      password out: the preview changes to the row that is selected now, the
+      one ⏎ pastes. Holding the key takes out one password, not the next
+      ones too. A long folder name is cut in the row's tag; the title, the
+      eye and the key hints stay visible.
 - [ ] ⌥K from another tab puts the new password into the default folder
       and the tab switches to show it.
 - [ ] Settings → Passwords → Folders: "Open the Passwords tab in" (All,
@@ -271,8 +281,8 @@ all pins, ⌃⌥M save the clipboard to the history.
       button (Touch ID, or the password field in password mode). Unlocked:
       "New passwords go into", the list with ⌥ numbers, counts, the
       default button, up/down, Edit… (sheet), delete (asks). Changes show
-      in an open Quick Picker. Locking closes the sheet and hides the
-      list. Every row is found by the Settings search.
+      in an open Quick Picker. Locking closes the sheet and the
+      delete question and hides the list. Every row is found by the Settings search.
 - [ ] Lock and unlock: folders, the default and every entry's folders come
       back; the vault folder has `folders.sctv` and no plaintext names.
 - [ ] ⌥E on an entry: rename, ⌥↑/⌥↓ reorder, ⌃⌥⌫ (or ⌃⌥⌦; also straight from the list) asks, ⏎ deletes, Esc keeps it; pressing it twice only asks again, ⌥⌫ deletes a word of the title. ⌥L locks.
