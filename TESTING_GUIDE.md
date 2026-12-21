@@ -162,6 +162,9 @@ all pins, ⌃⌥M save the clipboard to the history.
       the picker closes and Preview comes to the front, the browser stays
       behind it. A click on another app closes the picker and leaves that
       app in front; Esc or a paste still returns to the app from before.
+      A click on the Dock background or another app's menu bar icon closes
+      the picker and, a moment later, the app from before has the keyboard
+      again (typing reaches it).
 - [ ] ⌥Space toggles favorite, ⌥P pins the selection.
 - [ ] ⌥E (also on a Ukrainian layout, and from the row's context menu)
       opens the editor over the list: type a title with spaces and arrows

@@ -196,8 +196,9 @@ final class VaultManager: ObservableObject {
         /// A password was given, but the key isn't wrapped with one: only
         /// Touch ID may open it.
         case needsTouchID
-        /// Entries exist but their key is gone from the Keychain. A new key
-        /// would leave them unreadable for good, so none is made.
+        /// Sealed files (entries or the folder list) exist but their key is
+        /// gone from the Keychain. A new key would leave them unreadable for
+        /// good, so none is made.
         case keyMissing
     }
 
@@ -207,7 +208,9 @@ final class VaultManager: ObservableObject {
     private func loadKeyAndUnlock(password: String?, generation: Int) async -> Bool {
         let provider = keyProvider
         let fingerprintProvider = fingerprintKeyProvider
-        let hasEntries = store.hasEntries
+        // The folder list counts too: under a new key it would never open
+        // again, and folder changes would be refused for good.
+        let hasSealedFiles = store.hasEntries || store.hasFolders
         let loaded: Result<(SymmetricKey, SymmetricKey?), Error> = await Task.detached(priority: .userInitiated) {
             Result {
                 let key: SymmetricKey
@@ -223,7 +226,7 @@ final class VaultManager: ObservableObject {
                     if let data {
                         key = try VaultCrypto.key(from: data)
                     } else {
-                        guard !hasEntries else { throw KeyLoadFailure.keyMissing }
+                        guard !hasSealedFiles else { throw KeyLoadFailure.keyMissing }
                         key = try provider.loadOrCreateKey()
                     }
                 }
@@ -250,7 +253,7 @@ final class VaultManager: ObservableObject {
             onUnlocked?(entries)
             return true
         case .failure(KeyLoadFailure.keyMissing):
-            ErrorLogger.shared.log("The vault key is missing while entries exist", category: "Vault")
+            ErrorLogger.shared.log("The vault key is missing while sealed files exist", category: "Vault")
             statusMessage = "The key of your saved passwords is missing from the Keychain, so they can't be opened. Delete All Passwords in Settings starts over."
             return false
         case .failure(KeyLoadFailure.needsTouchID):
@@ -600,6 +603,9 @@ final class VaultManager: ObservableObject {
     /// Sets the folders an entry is in (empty = none). Unknown ids are dropped.
     @discardableResult
     func setFolders(_ id: UUID, to folderIDs: [UUID]) -> Bool {
+        // The folder list didn't open: every id would look unknown and be
+        // dropped from the entry for good.
+        guard foldersWritable else { return false }
         let wanted = knownFolderIDs(folderIDs)
         guard let current = entry(withID: id) else { return false }
         guard Set(current.folderIDs ?? []) != Set(wanted) else { return true }
@@ -781,12 +787,16 @@ final class VaultManager: ObservableObject {
             foldersWritable = false
             ErrorLogger.shared.log("The vault folders could not be opened", category: "Vault")
         }
-        // Folders that are gone don't count.
-        let known = Set(folders.map(\.id))
-        for index in entries.indices {
-            if let ids = entries[index].folderIDs, ids.contains(where: { !known.contains($0) }) {
-                let rest = ids.filter(known.contains)
-                entries[index].folderIDs = rest.isEmpty ? nil : rest
+        // Folders that are gone don't count. Not while the folder list
+        // didn't open: then every id would look gone, and the next save of
+        // an entry (a rename, a move) would take it out of its folders for good.
+        if foldersWritable {
+            let known = Set(folders.map(\.id))
+            for index in entries.indices {
+                if let ids = entries[index].folderIDs, ids.contains(where: { !known.contains($0) }) {
+                    let rest = ids.filter(known.contains)
+                    entries[index].folderIDs = rest.isEmpty ? nil : rest
+                }
             }
         }
         if result.unreadableCount > 0 {

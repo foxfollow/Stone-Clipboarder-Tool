@@ -326,6 +326,45 @@ final class VaultManagerFolderTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), foreign)
     }
 
+    func testUnreadableFoldersKeepTheEntriesFolders() async throws {
+        let manager = await unlocked()
+        let work = try XCTUnwrap(manager.createFolder(name: "Work"))
+        guard case .added(let id) = manager.add(VaultPayload(itemType: .text, content: "pw", folderIDs: [work])) else {
+            return XCTFail("not added")
+        }
+        manager.lock()
+        let url = VaultStore(root: root).foldersURL
+        let sealed = try Data(contentsOf: url)
+        try VaultCrypto.seal(VaultFolderIndex(), with: VaultCrypto.makeKey()).write(to: url)
+
+        await manager.unlock()
+        XCTAssertEqual(manager.entry(withID: id)?.folderIDs, [work], "kept while the list doesn't open")
+        XCTAssertTrue(manager.rename(id, to: "Bank"))
+        XCTAssertFalse(manager.setFolders(id, to: []), "refused: the list didn't open")
+
+        // The list opens again: the entry is still in its folder.
+        manager.lock()
+        try sealed.write(to: url)
+        await manager.unlock()
+        XCTAssertEqual(manager.entry(withID: id)?.folderIDs, [work])
+        XCTAssertEqual(manager.entry(withID: id)?.title, "Bank")
+    }
+
+    func testAMissingKeyIsNotReplacedWhileFoldersExist() async throws {
+        let manager = await unlocked()
+        _ = manager.createFolder(name: "Work")
+        manager.lock()
+        let url = VaultStore(root: root).foldersURL
+        let sealed = try Data(contentsOf: url)
+        try keyProvider.deleteKey()
+
+        let unlocked = await manager.unlock()
+        XCTAssertFalse(unlocked)
+        XCTAssertFalse(keyProvider.hasKey, "no new key that would orphan the folders")
+        XCTAssertNotNil(manager.statusMessage)
+        XCTAssertEqual(try Data(contentsOf: url), sealed)
+    }
+
     func testDeleteAllRemovesFolders() async {
         let manager = await unlocked()
         _ = manager.createFolder(name: "Work")
