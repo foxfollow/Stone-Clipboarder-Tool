@@ -578,9 +578,11 @@ struct QuickPickerView: View {
                     onEdit: { folder in openVaultFolderEditor(for: folder) },
                     onNew: { openVaultFolderEditor(for: nil) },
                     onDrop: { id, chip in
-                        switch chip {
-                        case .folder(let folderID): vaultManager.addToFolder(folderID, entry: id)
-                        case .unfiled: vaultManager.setFolders(id, to: [])
+                        refilingVaultEntry {
+                            switch chip {
+                            case .folder(let folderID): vaultManager.addToFolder(folderID, entry: id)
+                            case .unfiled: vaultManager.setFolders(id, to: [])
+                            }
                         }
                     }
                 )
@@ -601,10 +603,10 @@ struct QuickPickerView: View {
                     folders: vaultManager.folders,
                     folderSelection: vaultFolderSelection,
                     onToggleFolder: { entry, folderID in
-                        vaultManager.toggleFolder(folderID, of: entry.id)
+                        refilingVaultEntry { vaultManager.toggleFolder(folderID, of: entry.id) }
                     },
                     onClearFolders: { entry in
-                        vaultManager.setFolders(entry.id, to: [])
+                        refilingVaultEntry { vaultManager.setFolders(entry.id, to: []) }
                     }
                 )
             } else {
@@ -764,9 +766,7 @@ struct QuickPickerView: View {
             tabInterceptor.onOptionDigit = { number in
                 guard showsVaultFolderBar, let entry = vaultEntries[safe: vaultIndex],
                       let folder = vaultManager.folders[safe: number - 1] else { return }
-                vaultManager.toggleFolder(folder.id, of: entry.id)
-                // Still listed when it left the open folder? Keep the cursor in range.
-                vaultIndex = min(vaultIndex, max(0, vaultEntries.count - 1))
+                refilingVaultEntry { vaultManager.toggleFolder(folder.id, of: entry.id) }
             }
             tabInterceptor.onOptionN = {
                 guard showsVaultFolderBar else { return }
@@ -2292,6 +2292,29 @@ struct QuickPickerView: View {
 
     // MARK: - Passwords folders
 
+    /// Runs a change of an entry's folders, which can take a row out of the
+    /// open folder. The selection stays on its entry, or moves to the one
+    /// that took its place, and an open preview follows: it must never show
+    /// another password than the one ⏎ pastes.
+    private func refilingVaultEntry(_ change: () -> Void) {
+        let selected = vaultEntries[safe: vaultIndex]?.id
+        change()
+        let entries = vaultEntries
+        vaultIndex = Self.vaultIndex(keeping: selected, at: vaultIndex, in: entries.map(\.id))
+        let now = entries[safe: vaultIndex]
+        guard now?.id != selected, vaultPreview.isVisible() else { return }
+        if let now {
+            vaultPreview.update(now)
+        } else {
+            vaultPreview.hide()
+        }
+    }
+
+    /// Where `id` is in `ids` now; when it left, `index` kept in range.
+    nonisolated static func vaultIndex(keeping id: UUID?, at index: Int, in ids: [UUID]) -> Int {
+        id.flatMap(ids.firstIndex(of:)) ?? min(index, max(0, ids.count - 1))
+    }
+
     /// The folder chips show on the unlocked Passwords tab.
     private var showsVaultFolderBar: Bool {
         isPasswordsTab && vaultManager.isUnlocked
@@ -2574,7 +2597,8 @@ final class TabKeyInterceptor: ObservableObject {
         onDeleteEntry = nil
     }
 
-    private func intercept(_ event: NSEvent) -> NSEvent? {
+    /// nil when the event is taken. Not private for the tests.
+    func intercept(_ event: NSEvent) -> NSEvent? {
         let flags = event.modifierFlags
 
         if event.type == .flagsChanged {
@@ -2621,6 +2645,9 @@ final class TabKeyInterceptor: ObservableObject {
         if let number = Self.digitKeyCodes[event.keyCode],
            flags.intersection([.command, .option, .control, .shift]) == .option,
            isPasswordsTab?() ?? false {
+            // Held down: the row that left the folder makes room for the
+            // next, and every repeat would take out one more.
+            guard !event.isARepeat else { return nil }
             DispatchQueue.main.async { [weak self] in
                 self?.onOptionDigit?(number)
             }
@@ -2750,6 +2777,7 @@ final class TabKeyInterceptor: ObservableObject {
 
         if editorTakesOptionDigits, let number = Self.digitKeyCodes[event.keyCode],
            flags.intersection([.command, .option, .control, .shift]) == .option {
+            guard !event.isARepeat else { return nil }
             DispatchQueue.main.async { handler(.folderNumber(number)) }
             return nil
         }
