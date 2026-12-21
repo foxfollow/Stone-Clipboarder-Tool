@@ -45,6 +45,17 @@ final class QuickPickerFocusTests: XCTestCase {
         }
     }
 
+    func testFocusReturnsAfterAClickOnlyWhenNothingElseTookIt() {
+        func returns(active: Bool = true, picker: Bool = false, own: Bool = false) -> Bool {
+            QuickPickerWindowManager.returnsFocusAfterClick(
+                appIsActive: active, pickerIsOpen: picker, ownWindowCameForward: own)
+        }
+        XCTAssertTrue(returns(), "the Dock background, another app's menu bar icon")
+        XCTAssertFalse(returns(active: false), "another app took it")
+        XCTAssertFalse(returns(picker: true), "the picker opened again")
+        XCTAssertFalse(returns(own: true), "Settings from this app's Dock icon")
+    }
+
     func testPreviewsFloatAboveThePicker() {
         XCTAssertGreaterThan(QPQuickLookCoordinator.previewLevel.rawValue, NSWindow.Level.floating.rawValue)
     }

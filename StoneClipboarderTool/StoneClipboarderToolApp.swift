@@ -92,6 +92,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// A Dock click while only Settings keep the icon there brings Settings
     /// back instead of opening the main window "Show Main Window" hides.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        quickPickerManager?.noteAppReopened()
         guard let settingsManager, !settingsManager.showMainWindow,
               let settings = NSApp.windows.first(where: {
                   SettingsWindow.isSettingsWindow($0) && ($0.isVisible || $0.isMiniaturized)
