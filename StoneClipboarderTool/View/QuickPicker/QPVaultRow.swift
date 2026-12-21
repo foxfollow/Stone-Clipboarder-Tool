@@ -138,6 +138,8 @@ struct QPVaultRow: View {
         }
     }
 
+    /// Not `.fixedSize()`: a long name is cut so that the title and the
+    /// row's buttons keep their place.
     private func folderTag(_ folder: VaultFolder) -> some View {
         let color = QPVaultFolderBar.color(of: folder)
         return HStack(spacing: 3) {
@@ -150,7 +152,7 @@ struct QPVaultRow: View {
         .padding(.horizontal, 5)
         .padding(.vertical, 1)
         .background(Capsule().fill(color.opacity(0.12)))
-        .fixedSize()
+        .help(folder.name)
     }
 
     private func rowKeyBadge(_ key: String, help: String) -> some View {
