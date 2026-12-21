@@ -45,6 +45,7 @@ global hotkeys and CGEvent posts the paste keystrokes.
 8. **Passwords stay sealed.** Vault content (`VaultPayload`) never becomes a
    `CBItem`, never goes through CBViewModel, pins, Quick Look, OCR,
    categories, the log or any file except its sealed `Vault/<uuid>.sctv`
+   (folder names: the sealed `Vault/folders.sctv`, never UserDefaults),
    the pasteboard temp file of a pasted file entry and the `Secret_` Quick
    Look copy that lives only while its preview is open (`Vault/fingerprints`
    holds only keyed HMACs). The vault is not
@@ -59,7 +60,7 @@ global hotkeys and CGEvent posts the paste keystrokes.
    A locked vault answers nothing about its content by default
    (`vaultCopyDetection` = while unlocked); a lock always wins over an
    unlock in flight (`lockGeneration`); a key is never created while
-   entry files exist.
+   entry files or `folders.sctv` exist.
 9. **Pins render from snapshots.** Never read `PinnedItemConfig`'s
    external-storage fields in a SwiftUI body; `PinViewState` copies them
    once.
@@ -149,6 +150,13 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
   `displayName`. Never rename or reorder a shipped raw value.
 - **Hotkeys.** Shortcut strings (`HotkeyConfig.shortcutKeys`) go through
   `HotkeyShortcut`, the one key table shared by recording and registration.
+- **Permissions.** The app asks macOS for one thing: posting key events
+  (`PasteAccess`, `CGRequestPostEventAccess`). Don't call the Accessibility
+  API (`AXIsProcessTrustedWithOptions`, `AXUIElement`), which puts the app
+  under "control your entire Mac". A key needed while another app is in
+  front goes through a Carbon hotkey (`TransientHotkey`). Esc in the Quick
+  Picker and ⌘ over click-through pins still use global key monitors, which
+  macOS feeds only once the app is allowed to paste.
 - **Logging.** `ErrorLogger.shared.log(_:category:error:)` for errors
   (unified log, plus the file when enabled) and `.debug(_:category:)` for
   diagnostics. No `print`.

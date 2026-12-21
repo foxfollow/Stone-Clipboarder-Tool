@@ -195,7 +195,7 @@ final class TypePaster {
 
     private var currentToken: CancelToken?
     private(set) var isTyping = false
-    nonisolated(unsafe) private var escGlobalMonitor: Any?
+    private var escHotkeys: [TransientHotkey] = []
     nonisolated(unsafe) private var escLocalMonitor: Any?
 
     /// Type `text`, waiting `charDelayMs` (floored to 1 ms) between characters.
@@ -332,15 +332,20 @@ final class TypePaster {
         removeEscMonitors()
     }
 
+    /// A Carbon hotkey matches its modifiers exactly, and Escape has to work
+    /// while the type-out itself holds ⇧ / ⌥ (`modifierKeys`), or the user
+    /// still holds ⌘⇧ from ⌘⇧⏎. Not ⌘⌥: that is Force Quit.
+    nonisolated static let escapeModifiers = [0, shiftKey, optionKey, shiftKey | optionKey, cmdKey | shiftKey]
+
     private func installEscMonitors() {
         removeEscMonitors()
-        // Global monitor: catches Escape while another app is frontmost — the
-        // usual case during type-out, since focus is in the target field. A
-        // global monitor can't consume the event, so Escape also reaches that
-        // app, which is benign.
-        escGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
-            guard event.keyCode == 53 else { return }  // Escape
-            self?.cancel()
+        // Escape while another app is frontmost, the usual case during
+        // type-out: a Carbon hotkey, which needs no permission to watch the
+        // keyboard and keeps the Escape from that app.
+        escHotkeys = Self.escapeModifiers.compactMap { modifiers in
+            TransientHotkey(keyCode: kVK_Escape, carbonModifiers: modifiers) { [weak self] in
+                self?.cancel()
+            }
         }
         // Local monitor: covers the case where our app happens to be frontmost;
         // here we consume the Escape so it doesn't leak into our own UI.
@@ -352,12 +357,11 @@ final class TypePaster {
     }
 
     private func removeEscMonitors() {
-        if let m = escGlobalMonitor { NSEvent.removeMonitor(m); escGlobalMonitor = nil }
+        escHotkeys = []
         if let m = escLocalMonitor { NSEvent.removeMonitor(m); escLocalMonitor = nil }
     }
 
     deinit {
-        if let m = escGlobalMonitor { NSEvent.removeMonitor(m) }
         if let m = escLocalMonitor { NSEvent.removeMonitor(m) }
     }
 }

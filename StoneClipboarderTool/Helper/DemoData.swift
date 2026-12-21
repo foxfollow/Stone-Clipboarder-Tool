@@ -129,28 +129,51 @@ enum DemoData {
 
     // MARK: - Passwords
 
+    /// Made-up Passwords folders, in bar order.
+    static let vaultFolders: [VaultFolder] = [
+        VaultFolder(name: "Work", icon: .symbol("briefcase.fill"), colorHex: "#0A84FF"),
+        VaultFolder(name: "Personal", icon: .symbol("person.fill"), colorHex: "#30D158"),
+        VaultFolder(name: "Servers", icon: .symbol("server.rack"), colorHex: "#FF9F0A"),
+    ]
+
     /// Made-up Passwords entries (no real secret anywhere): logins and a
-    /// token with their own icons and colors, a 2FA QR code and a key file. The demo vault lives
-    /// in memory with in-memory keys; the demo unlocks it without a prompt.
+    /// token with their own icons and colors, a 2FA QR code and a key file,
+    /// spread over the demo folders with one left in none. The demo vault
+    /// lives in memory with in-memory keys; the demo unlocks it without a prompt.
     static let vaultEntries: [VaultPayload] = [
         VaultPayload(itemType: .text, title: "Bank login", content: "Demo-Pass-2026!",
-                     icon: .symbol("building.columns"), colorHex: "#0A84FF"),
+                     icon: .symbol("building.columns"), colorHex: "#0A84FF", folderIDs: [vaultFolders[1].id]),
         VaultPayload(itemType: .text, title: "GitHub token", content: "ghp_DEMO0000000000000000000000000000demo",
-                     icon: .symbol("chevron.left.forwardslash.chevron.right"), colorHex: "#BF5AF2"),
+                     icon: .symbol("chevron.left.forwardslash.chevron.right"), colorHex: "#BF5AF2",
+                     folderIDs: [vaultFolders[0].id, vaultFolders[2].id]),
         VaultPayload(itemType: .image, title: "2FA recovery QR",
                      imageData: qrImage("otpauth://totp/Stone:demo@stone.example?secret=DEMODEMODEMODEMO"),
-                     icon: .emoji("🔐")),
+                     icon: .emoji("🔐"), folderIDs: [vaultFolders[1].id]),
         VaultPayload(itemType: .file, title: "Deploy key",
                      fileData: Data("-----BEGIN DEMO KEY-----\nnot a real key\n-----END DEMO KEY-----\n".utf8),
-                     fileName: "deploy_key.pem", fileUTI: "public.x509-certificate"),
+                     fileName: "deploy_key.pem", fileUTI: "public.x509-certificate", folderIDs: [vaultFolders[2].id]),
         VaultPayload(itemType: .text, title: "Server root password", content: "demo-root-0000",
-                     icon: .symbol("server.rack"), colorHex: "#FF9F0A"),
+                     icon: .symbol("server.rack"), colorHex: "#FF9F0A", folderIDs: [vaultFolders[2].id]),
+        VaultPayload(itemType: .text, title: "Jira API token", content: "demo-jira-0000",
+                     icon: .symbol("ticket.fill"), colorHex: "#64D2FF", folderIDs: [vaultFolders[0].id]),
+        VaultPayload(itemType: .text, title: "Wi-Fi at home", content: "demo-wifi-0000",
+                     icon: .symbol("wifi")),
     ]
 
     /// Unlocks the demo vault and fills it. Only for the inert demo vault.
     static func fillVault(_ vault: VaultManager) async {
         guard await vault.unlock(reason: "show the demo passwords") else { return }
-        for entry in vaultEntries {
+        // Same ids as the entries' folderID.
+        // New passwords go into the first one, Work.
+        var ids: [UUID: UUID] = [:]
+        for (index, folder) in vaultFolders.enumerated() {
+            if let id = vault.createFolder(
+                name: folder.name, icon: folder.icon, colorHex: folder.colorHex, isDefault: index == 0) {
+                ids[folder.id] = id
+            }
+        }
+        for var entry in vaultEntries {
+            entry.folderIDs = entry.folderIDs?.compactMap { ids[$0] }
             _ = vault.add(entry)
         }
     }

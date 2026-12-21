@@ -16,6 +16,8 @@ struct QPVaultRow: View {
     var showsEye = true
     /// ⌃1…⌃9 pastes this entry; set only while ⌃ is held.
     var pasteNumber: Int?
+    /// Its folders, shown as small tags (the open one left out).
+    var folders: [VaultFolder] = []
 
     var body: some View {
         HStack(spacing: 12) {
@@ -29,6 +31,15 @@ struct QPVaultRow: View {
                     Text(entry.displayName)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
+                    ForEach(folders.prefix(2)) { folder in
+                        folderTag(folder)
+                    }
+                    if folders.count > 2 {
+                        Text("+\(folders.count - 2)")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .help(folders.dropFirst(2).map(\.name).joined(separator: ", "))
+                    }
                 }
                 secondLine
             }
@@ -47,7 +58,7 @@ struct QPVaultRow: View {
             if isSelected {
                 HStack(spacing: 4) {
                     if showsEye {
-                        rowKeyBadge("⌥E", help: "Rename, reorder or delete")
+                        rowKeyBadge("⌥E", help: "Rename, file into a folder, reorder or delete")
                     }
                     rowKeyBadge("⏎", help: "Paste")
                 }
@@ -125,6 +136,23 @@ struct QPVaultRow: View {
                         .fill(entry.itemType.sybmolColor.opacity(0.12))
                 )
         }
+    }
+
+    /// Not `.fixedSize()`: a long name is cut so that the title and the
+    /// row's buttons keep their place.
+    private func folderTag(_ folder: VaultFolder) -> some View {
+        let color = QPVaultFolderBar.color(of: folder)
+        return HStack(spacing: 3) {
+            CategoryIconView(icon: folder.icon, color: color, size: 8)
+            Text(folder.name)
+                .font(.system(size: 10, weight: .medium))
+                .lineLimit(1)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 1)
+        .background(Capsule().fill(color.opacity(0.12)))
+        .help(folder.name)
     }
 
     private func rowKeyBadge(_ key: String, help: String) -> some View {

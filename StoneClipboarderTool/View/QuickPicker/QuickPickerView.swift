@@ -133,6 +133,10 @@ struct QuickPickerView: View {
     @State private var revealedVaultID: UUID?
     /// The open ⌥E editor on the Passwords tab.
     @State private var vaultEditor: QPVaultEditorModel?
+    /// The folder chips that are on, on the Passwords tab (none = All).
+    @State private var vaultFolderSelection = VaultFolderSelection()
+    /// The folder card (⌥F edit, ⌥N new), nil when closed.
+    @State private var vaultFolderEditor: QPVaultFolderEditorModel?
     /// The selected Passwords hit above another tab's search results; nil =
     /// the cursor is on the history list.
     @State private var vaultHitIndex: Int?
@@ -289,6 +293,14 @@ struct QuickPickerView: View {
                     onDelete: { deleteInVaultEditor() }
                 )
             }
+            if let vaultFolderEditor {
+                QPVaultFolderEditorView(
+                    model: vaultFolderEditor,
+                    onSave: { closeVaultFolderEditor(saving: true) },
+                    onCancel: { closeVaultFolderEditor(saving: false) },
+                    onDelete: { deleteInVaultFolderEditor() }
+                )
+            }
         }
         .onChange(of: vaultManager.isUnlocked) { _, isUnlocked in
             // Locked behind the picker (screen lock, timeout): nothing of the
@@ -299,6 +311,17 @@ struct QuickPickerView: View {
             revealedVaultID = nil
             vaultIndex = 0
             if vaultEditor != nil { closeVaultEditor(saving: false) }
+            if vaultFolderEditor != nil { closeVaultFolderEditor(saving: false) }
+            vaultFolderSelection = VaultFolderSelection()
+        }
+        .onChange(of: vaultManager.folders.map(\.id)) { _, ids in
+            // An open folder was deleted.
+            var kept = vaultFolderSelection
+            kept.keep(only: Array(kept.selected).filter { chip in
+                if case .folder(let id) = chip { return ids.contains(id) }
+                return true
+            })
+            if kept != vaultFolderSelection { setVaultFolderSelection(kept) }
         }
         .onChange(of: vaultEntries.count) { _, newCount in
             if vaultIndex >= newCount { vaultIndex = max(0, newCount - 1) }
@@ -481,6 +504,7 @@ struct QuickPickerView: View {
                     // Opening the tab counts as use; an expired vault locks.
                     vaultManager.checkExpiry()
                     vaultManager.noteUse()
+                    applyStartFolder()
                 }
                 searchTask?.cancel()
                 loadTabCounts()
@@ -532,6 +556,36 @@ struct QuickPickerView: View {
                         isSearchFocused = true
                     }
                 }
+            } else if showsVaultFolderBar {
+                QPVaultFolderBar(
+                    folders: vaultManager.folders,
+                    entries: vaultManager.entries,
+                    selection: vaultFolderSelection,
+                    defaultFolderID: vaultManager.defaultFolderID,
+                    onClick: { chip, adding in
+                        var changed = vaultFolderSelection
+                        if let chip {
+                            changed.click(chip, adding: adding)
+                        } else {
+                            changed = VaultFolderSelection()
+                        }
+                        setVaultFolderSelection(changed)
+                        isSearchFocused = false
+                        DispatchQueue.main.async {
+                            isSearchFocused = true
+                        }
+                    },
+                    onEdit: { folder in openVaultFolderEditor(for: folder) },
+                    onNew: { openVaultFolderEditor(for: nil) },
+                    onDrop: { id, chip in
+                        refilingVaultEntry {
+                            switch chip {
+                            case .folder(let folderID): vaultManager.addToFolder(folderID, entry: id)
+                            case .unfiled: vaultManager.setFolders(id, to: [])
+                            }
+                        }
+                    }
+                )
             }
             Divider()
             if isPasswordsTab {
@@ -545,7 +599,15 @@ struct QuickPickerView: View {
                     onPaste: { performVaultAction() },
                     onEdit: { _ in openVaultEditor() },
                     onToggleReveal: { entry in toggleVaultReveal(entry.id) },
-                    showsPasteNumbers: heldHint == .control
+                    showsPasteNumbers: heldHint == .control,
+                    folders: vaultManager.folders,
+                    folderSelection: vaultFolderSelection,
+                    onToggleFolder: { entry, folderID in
+                        refilingVaultEntry { vaultManager.toggleFolder(folderID, of: entry.id) }
+                    },
+                    onClearFolders: { entry in
+                        refilingVaultEntry { vaultManager.setFolders(entry.id, to: []) }
+                    }
                 )
             } else {
             if !vaultSearchHits.isEmpty {
@@ -622,6 +684,10 @@ struct QuickPickerView: View {
             // The editor's color well is gone; so is the panel it opened.
             if closed { NSColorPanel.closeIfOpen() }
         }
+        .onChange(of: vaultFolderEditor == nil) { _, closed in
+            scheduleInputLostCheck()
+            if closed { NSColorPanel.closeIfOpen() }
+        }
         .clipped()
         .onAppear {
             // The picker opens on the first tab of the user's order (or the
@@ -633,6 +699,7 @@ struct QuickPickerView: View {
             loadInitialItems()
             loadTabCounts()
             vaultManager.checkExpiry()
+            if activeTab == .passwords { applyStartFolder() }
 
             // Forward-Tab and Shift-Tab cycle tabs. We intercept at the
             // NSEvent layer because AppKit's field editor consumes Shift-Tab
@@ -678,10 +745,33 @@ struct QuickPickerView: View {
                 performAction(shift: true)
             }
             tabInterceptor.onOptionArrow = { step, extending in
-                moveChipSelection(by: step, extending: extending)
+                if showsVaultFolderBar {
+                    stepVaultFolder(by: step, extending: extending)
+                } else {
+                    moveChipSelection(by: step, extending: extending)
+                }
             }
             // Without chips, ⌥←/→ keep moving the cursor by word.
-            tabInterceptor.hasChips = { !categoryChips.isEmpty }
+            tabInterceptor.hasChips = { !categoryChips.isEmpty || showsVaultFolderBar }
+            // ⌥F edits the open folder (or makes one under All / No Folder),
+            // ⌥N always makes one.
+            tabInterceptor.onOptionF = {
+                guard showsVaultFolderBar else { return }
+                let open = vaultFolderSelection.singleFolderID.flatMap { id in
+                    vaultManager.folders.first { $0.id == id }
+                }
+                openVaultFolderEditor(for: open)
+            }
+            // ⌥1…⌥9: the selected password into folder 1…9, or out of it.
+            tabInterceptor.onOptionDigit = { number in
+                guard showsVaultFolderBar, let entry = vaultEntries[safe: vaultIndex],
+                      let folder = vaultManager.folders[safe: number - 1] else { return }
+                refilingVaultEntry { vaultManager.toggleFolder(folder.id, of: entry.id) }
+            }
+            tabInterceptor.onOptionN = {
+                guard showsVaultFolderBar else { return }
+                openVaultFolderEditor(for: nil)
+            }
             tabInterceptor.isPasswordsTab = { isPasswordsTab && vaultManager.isUnlocked }
             // ⌥ letters can be part of a password: let them type.
             tabInterceptor.passesOptionKeys = { isTypingVaultPassword }
@@ -755,7 +845,7 @@ struct QuickPickerView: View {
         default: wanted = nil
         }
         heldHintTask?.cancel()
-        guard let wanted, itemEditor == nil, vaultEditor == nil else {
+        guard let wanted, itemEditor == nil, vaultEditor == nil, vaultFolderEditor == nil else {
             if heldHint != nil {
                 withAnimation(.easeOut(duration: 0.12)) { heldHint = nil }
             }
@@ -824,7 +914,7 @@ struct QuickPickerView: View {
     private func computeInputLost() -> Bool {
         // An editor owns the keyboard; the Touch ID prompt and previews
         // take key on purpose.
-        if itemEditor != nil || vaultEditor != nil { return false }
+        if itemEditor != nil || vaultEditor != nil || vaultFolderEditor != nil { return false }
         if vaultManager.isAuthenticating || isPreviewVisible() || vaultPreview.isVisible() { return false }
         return !isWindowKey || !isSearchFocused
     }
@@ -1308,7 +1398,7 @@ struct QuickPickerView: View {
     // MARK: - ⌥E item editor
 
     private func openItemEditor(for item: CBItem) {
-        guard itemEditor == nil, vaultEditor == nil else { return }
+        guard itemEditor == nil, vaultEditor == nil, vaultFolderEditor == nil else { return }
         if isPreviewVisible() {
             onPreviewToggle(item)
         }
@@ -1359,7 +1449,7 @@ struct QuickPickerView: View {
                 if !editor.isConfirmingUnfavorite, !editor.isConfirmingDelete, visibleTabs.contains(.passwords) {
                     moveEditedItemToVault()
                 }
-            case .reveal:
+            case .reveal, .folderNumber:
                 break
             }
         }
@@ -1414,7 +1504,7 @@ struct QuickPickerView: View {
             payload.title = typedTitle.isEmpty ? nil : typedTitle
 
             let vaultID: UUID
-            switch vaultManager.add(payload) {
+            switch vaultManager.add(payload, intoDefaultFolder: true) {
             case .added(let id):
                 vaultID = id
             case .duplicate(let id):
@@ -1575,8 +1665,8 @@ struct QuickPickerView: View {
         } else {
             items.forEach { viewModel.markItemAccessed($0) }
             onClose()
-            // One Accessibility alert up front rather than one per item.
-            guard PasteSimulator.ensureAccessibility() else { return }
+            // One permission alert up front rather than one per item.
+            guard PasteSimulator.ensurePasteAccess() else { return }
             pasteSequentially(items, formatted: formatted)
         }
     }
@@ -1857,7 +1947,7 @@ struct QuickPickerView: View {
 
         guard let text = targetText, !text.isEmpty else { return }
 
-        guard PasteSimulator.ensureAccessibility() else { return }
+        guard PasteSimulator.ensurePasteAccess() else { return }
         // Typed out counts as used: up to the top like a paste, but the
         // pasteboard stays as it was.
         viewModel.moveToTop(typedItems)
@@ -1878,7 +1968,7 @@ struct QuickPickerView: View {
             AlertSound.beep(settingsManager)
             return
         }
-        guard PasteSimulator.ensureAccessibility() else { return }
+        guard PasteSimulator.ensurePasteAccess() else { return }
         onClose()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             onTypePaste(text)
@@ -2015,7 +2105,7 @@ struct QuickPickerView: View {
         }
         if typeOut {
             guard let text = vaultManager.typeableText(of: entry.id),
-                  PasteSimulator.ensureAccessibility() else { return }
+                  PasteSimulator.ensurePasteAccess() else { return }
             onClose()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { onTypePaste(text) }
         } else {
@@ -2026,8 +2116,13 @@ struct QuickPickerView: View {
     }
 
     /// Unlocked entries matching the search; empty while locked.
+    /// The open folder's entries that match the search.
     private var vaultEntries: [VaultPayload] {
-        vaultManager.entries.filter { $0.matches(searchText) }
+        let searching = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let everyFolder = searching && (settingsManager?.vaultSearchAllFolders ?? true)
+        return vaultManager.entries.filter {
+            (everyFolder || vaultFolderSelection.matches($0)) && $0.matches(searchText)
+        }
     }
 
     private func moveVaultSelection(by delta: Int, wrapping: Bool = false) {
@@ -2070,7 +2165,7 @@ struct QuickPickerView: View {
         Task { @MainActor in
             let unlocked = await vaultManager.unlock(password: password)
             vaultPasswordInput = ""
-            if unlocked { vaultIndex = 0 }
+            if unlocked { applyStartFolder() }
             DispatchQueue.main.async { isSearchFocused = true }
         }
     }
@@ -2080,7 +2175,7 @@ struct QuickPickerView: View {
         Task { @MainActor in
             let unlocked = await vaultManager.unlock()
             onVaultAuthenticationEnded()
-            if unlocked { vaultIndex = 0 }
+            if unlocked { applyStartFolder() }
         }
     }
 
@@ -2106,7 +2201,7 @@ struct QuickPickerView: View {
         vaultManager.checkExpiry()
         guard let entry = vaultEntries[safe: vaultIndex],
               let text = vaultManager.typeableText(of: entry.id),
-              PasteSimulator.ensureAccessibility() else { return }
+              PasteSimulator.ensurePasteAccess() else { return }
         onClose()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             onTypePaste(text)
@@ -2115,9 +2210,12 @@ struct QuickPickerView: View {
 
     private func openVaultEditor() {
         vaultManager.checkExpiry()
-        guard itemEditor == nil, vaultEditor == nil, vaultManager.isUnlocked,
+        guard itemEditor == nil, vaultEditor == nil, vaultFolderEditor == nil, vaultManager.isUnlocked,
               let entry = vaultEntries[safe: vaultIndex] else { return }
-        let editor = QPVaultEditorModel(entry: entry, vaultManager: vaultManager)
+        let editor = QPVaultEditorModel(entry: entry, vaultManager: vaultManager) { [self] in
+            vaultEntries.map(\.id)
+        }
+        tabInterceptor.editorTakesOptionDigits = !vaultManager.folders.isEmpty
         tabInterceptor.onEditorKey = { [weak editor] key in
             guard let editor else { return }
             switch key {
@@ -2144,6 +2242,9 @@ struct QuickPickerView: View {
                 editor.isConfirmingDelete = true
             case .reveal:
                 editor.isRevealed.toggle()
+            case .folderNumber(let number):
+                guard !editor.isConfirmingDelete else { return }
+                editor.toggleFolder(number: number)
             case .toggleFavorite, .moveToVault:
                 break  // passwords have no favorites and are in the vault already
             }
@@ -2160,6 +2261,7 @@ struct QuickPickerView: View {
             editor.save()
         }
         tabInterceptor.onEditorKey = nil
+        tabInterceptor.editorTakesOptionDigits = false
         vaultEditor = nil
         DispatchQueue.main.async {
             isSearchFocused = true
@@ -2173,9 +2275,147 @@ struct QuickPickerView: View {
         }
     }
 
+    /// Selects an entry, opening its folder (or All) when the open one
+    /// doesn't list it.
     private func selectVaultEntry(_ id: UUID) {
         if let index = vaultEntries.firstIndex(where: { $0.id == id }) {
             vaultIndex = index
+            return
+        }
+        guard let entry = vaultManager.entry(withID: id) else { return }
+        let home = entry.folderIDs?.first.map { VaultFolderSelection.only(.folder($0)) } ?? VaultFolderSelection()
+        setVaultFolderSelection(home)
+        if let index = vaultEntries.firstIndex(where: { $0.id == id }) {
+            vaultIndex = index
+        }
+    }
+
+    // MARK: - Passwords folders
+
+    /// Runs a change of an entry's folders, which can take a row out of the
+    /// open folder. The selection stays on its entry, or moves to the one
+    /// that took its place, and an open preview follows: it must never show
+    /// another password than the one ⏎ pastes.
+    private func refilingVaultEntry(_ change: () -> Void) {
+        let selected = vaultEntries[safe: vaultIndex]?.id
+        change()
+        let entries = vaultEntries
+        vaultIndex = Self.vaultIndex(keeping: selected, at: vaultIndex, in: entries.map(\.id))
+        let now = entries[safe: vaultIndex]
+        guard now?.id != selected, vaultPreview.isVisible() else { return }
+        if let now {
+            vaultPreview.update(now)
+        } else {
+            vaultPreview.hide()
+        }
+    }
+
+    /// Where `id` is in `ids` now; when it left, `index` kept in range.
+    nonisolated static func vaultIndex(keeping id: UUID?, at index: Int, in ids: [UUID]) -> Int {
+        id.flatMap(ids.firstIndex(of:)) ?? min(index, max(0, ids.count - 1))
+    }
+
+    /// The folder chips show on the unlocked Passwords tab.
+    private var showsVaultFolderBar: Bool {
+        isPasswordsTab && vaultManager.isUnlocked
+    }
+
+    private func setVaultFolderSelection(_ selection: VaultFolderSelection) {
+        let changed = selection.selected != vaultFolderSelection.selected
+        vaultFolderSelection = selection
+        vaultManager.lastFolderSelection = selection
+        guard changed else { return }
+        vaultIndex = 0
+        revealedVaultID = nil
+        if vaultPreview.isVisible() { vaultPreview.hide() }
+    }
+
+    /// ⌥← / ⌥→ on the Passwords tab; with ⇧ they open a run of folders.
+    private func stepVaultFolder(by step: Int, extending: Bool) {
+        let chips = VaultFolderChip.chips(
+            folders: vaultManager.folders, entries: vaultManager.entries, keeping: vaultFolderSelection.selected)
+        var changed = vaultFolderSelection
+        if extending {
+            changed.extend(step, in: chips)
+        } else {
+            changed.step(step, in: chips)
+        }
+        setVaultFolderSelection(changed)
+        vaultManager.noteUse()
+    }
+
+    /// The folder the tab opens in (Settings → Passwords).
+    private func applyStartFolder() {
+        guard vaultManager.isUnlocked else { return }
+        let start = settingsManager?.vaultStartFolder ?? .all
+        let selection = start.selection(
+            folders: vaultManager.folders, defaultFolderID: vaultManager.defaultFolderID,
+            last: vaultManager.lastFolderSelection)
+        vaultFolderSelection = selection
+        vaultManager.lastFolderSelection = selection
+        vaultIndex = 0
+    }
+
+    private func openVaultFolderEditor(for folder: VaultFolder?) {
+        vaultManager.checkExpiry()
+        guard itemEditor == nil, vaultEditor == nil, vaultFolderEditor == nil, vaultManager.isUnlocked else { return }
+        let editor = QPVaultFolderEditorModel(folder: folder, vaultManager: vaultManager)
+        tabInterceptor.onEditorKey = { [weak editor] key in
+            guard let editor else { return }
+            switch key {
+            case .save:
+                if editor.isConfirmingDelete {
+                    deleteInVaultFolderEditor()
+                } else {
+                    closeVaultFolderEditor(saving: true)
+                }
+            case .cancel:
+                if editor.isConfirmingDelete {
+                    editor.isConfirmingDelete = false
+                } else {
+                    closeVaultFolderEditor(saving: false)
+                }
+            case .moveUp:
+                guard !editor.isConfirmingDelete else { return }
+                editor.move(by: -1)
+            case .moveDown:
+                guard !editor.isConfirmingDelete else { return }
+                editor.move(by: 1)
+            case .delete:
+                editor.requestDelete()
+            case .toggleFavorite, .folderNumber, .moveToVault, .reveal:
+                break
+            }
+        }
+        revealedVaultID = nil
+        vaultPreview.hide()
+        isSearchFocused = false
+        vaultFolderEditor = editor
+    }
+
+    /// Saving a new folder opens it.
+    private func closeVaultFolderEditor(saving: Bool) {
+        guard let editor = vaultFolderEditor else { return }
+        if saving {
+            let wasNew = editor.isNew
+            guard let id = editor.save() else {
+                // A new folder needs a name: the card stays with a message.
+                if wasNew { return }
+                return closeVaultFolderEditor(saving: false)
+            }
+            if wasNew { setVaultFolderSelection(.only(.folder(id))) }
+        }
+        tabInterceptor.onEditorKey = nil
+        vaultFolderEditor = nil
+        DispatchQueue.main.async {
+            isSearchFocused = true
+        }
+    }
+
+    private func deleteInVaultFolderEditor() {
+        guard let editor = vaultFolderEditor else { return }
+        if editor.confirmDelete() {
+            closeVaultFolderEditor(saving: false)
         }
     }
 
@@ -2256,8 +2496,19 @@ final class TabKeyInterceptor: ObservableObject {
     /// Asked synchronously: ⌥←/→ are only taken while there are chips.
     var hasChips: (() -> Bool)?
 
+    /// ⌥F / ⌥N on the unlocked Passwords tab: edit the open folder, new folder.
+    var onOptionF: (() -> Void)?
+    var onOptionN: (() -> Void)?
+    /// ⌥1…⌥9 on the unlocked Passwords tab: the selected entry into folder N.
+    var onOptionDigit: ((Int) -> Void)?
+    /// Set while the Passwords editor is open: ⌥1…⌥9 are its folder keys
+    /// instead of characters in the title.
+    var editorTakesOptionDigits = false
+
     enum EditorKey {
         case save, cancel, moveUp, moveDown, toggleFavorite
+        /// ⌥1…⌥9 in the Passwords editor: folder N in or out.
+        case folderNumber(Int)
         /// ⌃⌥⌫ in the Passwords editor: asks to delete; only ⏎ confirms.
         case delete
         /// ⌥K in the history editor: Move to Passwords.
@@ -2297,6 +2548,7 @@ final class TabKeyInterceptor: ObservableObject {
     private static let lKeyCode: UInt16 = 37
     private static let kKeyCode: UInt16 = 40
     private static let rKeyCode: UInt16 = 15
+    private static let nKeyCode: UInt16 = 45
     /// Delete (⌫) and forward delete (⌦).
     private static let deleteKeyCodes: Set<UInt16> = [51, 117]
     private static let escapeKeyCode: UInt16 = 53
@@ -2330,6 +2582,10 @@ final class TabKeyInterceptor: ObservableObject {
         onOptionE = nil
         onOptionArrow = nil
         hasChips = nil
+        onOptionF = nil
+        onOptionN = nil
+        onOptionDigit = nil
+        editorTakesOptionDigits = false
         onEditorKey = nil
         onOptionL = nil
         onOptionR = nil
@@ -2341,7 +2597,8 @@ final class TabKeyInterceptor: ObservableObject {
         onDeleteEntry = nil
     }
 
-    private func intercept(_ event: NSEvent) -> NSEvent? {
+    /// nil when the event is taken. Not private for the tests.
+    func intercept(_ event: NSEvent) -> NSEvent? {
         let flags = event.modifierFlags
 
         if event.type == .flagsChanged {
@@ -2384,6 +2641,19 @@ final class TabKeyInterceptor: ObservableObject {
             return event
         }
 
+        // ⌥1…⌥9 (⌥ alone) on the unlocked Passwords tab: folders.
+        if let number = Self.digitKeyCodes[event.keyCode],
+           flags.intersection([.command, .option, .control, .shift]) == .option,
+           isPasswordsTab?() ?? false {
+            // Held down: the row that left the folder makes room for the
+            // next, and every repeat would take out one more.
+            guard !event.isARepeat else { return nil }
+            DispatchQueue.main.async { [weak self] in
+                self?.onOptionDigit?(number)
+            }
+            return nil
+        }
+
         // ⌃⌥⌫ / ⌃⌥⌦: delete the selected row, after confirming.
         if Self.deleteKeyCodes.contains(event.keyCode),
            flags.contains([.control, .option]), !flags.contains(.command) {
@@ -2419,6 +2689,23 @@ final class TabKeyInterceptor: ObservableObject {
                     self?.onOptionL?()
                 } else {
                     self?.onOptionR?()
+                }
+            }
+            return nil
+        }
+
+        // ⌥F / ⌥N on the Passwords tab (no Control/Command): folders.
+        if event.keyCode == Self.fKeyCode || event.keyCode == Self.nKeyCode,
+           flags.contains(.option),
+           !flags.contains(.control),
+           !flags.contains(.command),
+           isPasswordsTab?() ?? false {
+            let isEdit = event.keyCode == Self.fKeyCode
+            DispatchQueue.main.async { [weak self] in
+                if isEdit {
+                    self?.onOptionF?()
+                } else {
+                    self?.onOptionN?()
                 }
             }
             return nil
@@ -2487,6 +2774,13 @@ final class TabKeyInterceptor: ObservableObject {
     ) -> NSEvent? {
         let option = flags.contains(.option)
         let commandOrControl = flags.contains(.command) || flags.contains(.control)
+
+        if editorTakesOptionDigits, let number = Self.digitKeyCodes[event.keyCode],
+           flags.intersection([.command, .option, .control, .shift]) == .option {
+            guard !event.isARepeat else { return nil }
+            DispatchQueue.main.async { handler(.folderNumber(number)) }
+            return nil
+        }
 
         let key: EditorKey?
         switch event.keyCode {

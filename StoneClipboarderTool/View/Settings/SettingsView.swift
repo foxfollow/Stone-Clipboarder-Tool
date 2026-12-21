@@ -14,7 +14,7 @@ struct SettingsView: View {
 
     @State private var selectedSection: SettingsSection
     @State private var showAutoStartPrompt = false
-    @State private var accessibilityGranted = AccessibilityAlertHelper.isAccessibilityGranted
+    @State private var accessibilityGranted = PasteAccess.isGranted
     /// The sidebar's search field.
     @State private var searchText = ""
     /// Rows the last picked search result points at.
@@ -66,7 +66,7 @@ struct SettingsView: View {
             Button("Enable") { settingsManager.startAtLogin = true }
             Button("Not Now", role: .cancel) { /* No action needed for cancel */ }
         } message: {
-            Text("Would you like StoneClipboarder to start automatically when you log in?\n\nYou can change this later in Settings > Accessibility or in macOS System Settings > Login Items.")
+            Text("Would you like StoneClipboarder to start automatically when you log in?\n\nYou can change this later in Settings > Permissions or in macOS System Settings > Login Items.")
         }
     }
 

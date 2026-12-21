@@ -30,7 +30,7 @@ tour gives up on that screen after 30 seconds.
 | `AppEnvironment.isDemo` | True with `--demo` or `--screenshots <dir>` on the command line. |
 | `AppEnvironment.settingsDefaults` | A fresh `d3f0ld.StoneClipboarderTool.demo` UserDefaults suite in a demo (wiped at launch, preset by `DemoData.presetSettings`), `.standard` otherwise. `SettingsManager` reads it. |
 | `ModelContainerFactory` | In-memory clipboard and settings stores in a demo. |
-| `VaultManager.makeForApp` | A Passwords vault in a throwaway folder with in-memory keys (`makeInert`), opened by `DemoAuthenticator` without a prompt and filled by `DemoData.fillVault` with made-up entries (a bank login, a token, a 2FA QR, a key file, a server password). The demo never reads or writes the Keychain or the real vault. |
+| `VaultManager.makeForApp` | A Passwords vault in a throwaway folder with in-memory keys (`makeInert`), opened by `DemoAuthenticator` without a prompt and filled by `DemoData.fillVault` with made-up folders (Work, Personal, Servers; new passwords go into Work) and entries (a bank login, tokens, a 2FA QR, a key file, a server password, one in two folders, one in none). The demo never reads or writes the Keychain or the real vault. |
 | `AppDelegate.setUpDemo` | Fills the store with `DemoData.fill`, adds the demo categories, wires only what the screens need, and starts the tour for `--screenshots`. |
 | `Helper/DemoData.swift` | The made-up history: text, links, code, a document number, two titled favorites, an image with recognized text, a QR code, a file, a Ukrainian note, 120 older filler rows, source apps (Apple apps, so their icons show), the "Documents" regex rule and the "Browsers" app group. Image results are given, not computed, so the demo starts instantly and looks the same every run. |
 | `Helper/ScreenshotTour.swift` | For each of dark and light: the main window (800×600, the image item selected), the Quick Picker, the Quick Picker opened on the Passwords tab (`sct-*-passwords.png`, `showQuickPicker(on:)`), the menu bar view and Settings → Categories. For each it writes `<name>.wid` with the window number and waits for `<name>` to appear, then quits the app. |
@@ -39,6 +39,10 @@ tour gives up on that screen after 30 seconds.
 The app can't capture its own windows without Screen Recording, and asking
 for that permission for an unsigned build would mean a new prompt after every
 build. The terminal usually has it already, so the script captures instead.
+
+`make demo` opens the Quick Picker on the Passwords tab a second after
+launch. The demo has no global hotkeys, so its **Demo** menu opens the
+picker again: ⌘⇧P (first tab) and ⌘⌥P (Passwords).
 
 ## Running it by hand
 

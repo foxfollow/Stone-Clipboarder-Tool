@@ -9,9 +9,10 @@ hand with this list.
 
 1. Build and run the app. A Debug build signed by Xcode runs sandboxed and
    keeps its own data; an unsigned build shares the installed app's history.
-2. Grant Accessibility in System Settings → Privacy & Security →
-   Accessibility. Without it hotkeys still copy, but pasting (⌘V and
-   type-out) shows an alert instead.
+2. Allow pasting: Settings → Permissions → Allow Pasting. macOS 27.3 and
+   later list it under Privacy & Security → System & App Protection
+   Override, earlier versions under Accessibility. Without it hotkeys
+   still copy, but pasting (⌘V and type-out) shows an alert instead.
 3. Have some text, an image (a screenshot copied with ⌃⇧⌘4) and a file
    (copy one in Finder) ready.
 
@@ -135,7 +136,9 @@ all pins, ⌃⌥M save the clipboard to the history.
       minimized), without opening the main window; closing Settings
       removes the icon. Still right after a restart (login item).
 - [ ] ⌥⏎ on an image pastes its recognized text (OCR).
-- [ ] ⌘⇧⏎ types text out key by key; Esc stops it. Try a terminal, a
+- [ ] ⌘⇧⏎ types text out key by key; Esc stops it and doesn't reach the
+      target app (a dialog there stays open), also in the middle of a long
+      run of capitals or !@#, while ⇧ is held for them. Try a terminal, a
       remote desktop, a vSphere web console in Safari and in Chrome, and a
       Ukrainian keyboard layout: Latin letters, capitals and !@# arrive
       correctly. The typed item moves to the top of the history, but the
@@ -154,6 +157,19 @@ all pins, ⌃⌥M save the clipboard to the history.
       10 minutes later without another preview; `$TMPDIR/StoneClipboarderTool/Open/`
       (Open in TextEdit / Preview) is gone after 60 s, and both at quit and
       the next launch.
+- [ ] The preview stays above the picker: open it, click a row, arrow
+      through items, also with the picker on a second display. Quick Look's
+      "Open with Preview" (with a browser frontmost before the picker):
+      the picker closes and Preview comes to the front, the browser stays
+      behind it. A click on another app closes the picker and leaves that
+      app in front; Esc or a paste still returns to the app from before.
+      A click on the Dock background or another app's menu bar icon closes
+      the picker and, a moment later, the app from before has the keyboard
+      again (typing reaches it).
+- [ ] With Settings open behind another app, open the picker and click this
+      app's Dock icon: Settings come to the front and stay there. ⌘Tab away
+      from the picker and back at once: the keyboard works, in the picker
+      or in the app in front.
 - [ ] ⌥Space toggles favorite, ⌥P pins the selection.
 - [ ] ⌥E (also on a Ukrainian layout, and from the row's context menu)
       opens the editor over the list: type a title with spaces and arrows
@@ -233,6 +249,42 @@ all pins, ⌃⌥M save the clipboard to the history.
       A click in another app closes the picker and the panel (also while
       the panel is open), and the panel doesn't come back when the picker
       opens again.
+- [ ] Folders: the unlocked tab shows All, the folders and (while some
+      entry is in none) No Folder, with counts; a dot marks the folder new
+      passwords go into. ⌥←/⌥→ and clicks open one, ⌥⇧←/⌥⇧→ and ⇧-click
+      several (an entry in any of them shows). ⌃1…⌃9, ⏎ and ⌥↑/⌥↓ in ⌥E
+      work on what is listed. Typing searches every folder; with "Search
+      every folder" off, only the open ones.
+- [ ] ⌥N (or +) makes a folder and opens it; an empty name keeps the card.
+      The first folder's "New passwords go into this folder" is checked,
+      later ones aren't. ⌥F edits the open folder: rename, icon, color,
+      ⌥↑/⌥↓ and Make First move it in the bar, ⌃⌥⌫ asks, ⏎ deletes; its
+      entries keep their other folders or go to No Folder.
+- [ ] One entry in several folders: ⌥1…⌥9 on a selected row put it into
+      folder 1…9 or take it out (also on a Ukrainian layout); in ⌥E the
+      folder chips and ⌥1…⌥9 toggle, saved with ⏎, Esc keeps the old ones;
+      the row's context menu → Folders has checkmarks and No Folder.
+      Dragging a row onto a folder chip adds it there, onto No Folder takes
+      it out of every folder; nothing of the secret is dragged (dropping a
+      row into TextEdit gives only an id). Rows show tags of their folders
+      (not the one open), "+n" past two.
+- [ ] In an open folder with a preview showing, ⌥1…⌥9 takes the selected
+      password out: the preview changes to the row that is selected now, the
+      one ⏎ pastes. Holding the key takes out one password, not the next
+      ones too. A long folder name is cut in the row's tag; the title, the
+      eye and the key hints stay visible.
+- [ ] ⌥K from another tab puts the new password into the default folder
+      and the tab switches to show it.
+- [ ] Settings → Passwords → Folders: "Open the Passwords tab in" (All,
+      first folder, the folder for new passwords, the one used last,
+      forgotten on lock), "Search every folder", and, locked, an unlock
+      button (Touch ID, or the password field in password mode). Unlocked:
+      "New passwords go into", the list with ⌥ numbers, counts, the
+      default button, up/down, Edit… (sheet), delete (asks). Changes show
+      in an open Quick Picker. Locking closes the sheet and the
+      delete question and hides the list. Every row is found by the Settings search.
+- [ ] Lock and unlock: folders, the default and every entry's folders come
+      back; the vault folder has `folders.sctv` and no plaintext names.
 - [ ] ⌥E on an entry: rename, ⌥↑/⌥↓ reorder, ⌃⌥⌫ (or ⌃⌥⌦; also straight from the list) asks, ⏎ deletes, Esc keeps it; pressing it twice only asks again, ⌥⌫ deletes a word of the title. ⌥L locks.
 - [ ] Locking the screen (⌃⌘Q), sleep and the screen saver lock the tab.
       Reopening the picker within the relock time (default 1 h after the

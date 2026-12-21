@@ -15,12 +15,12 @@ enum PasteSimulator {
     /// just closed, or the hotkey's modifiers are still being released).
     nonisolated static let defaultDelay: TimeInterval = 0.15
 
-    /// True when synthetic key events can be posted. Without Accessibility
-    /// permission macOS drops them silently, so show the explanation instead.
+    /// True when synthetic key events can be posted. Without the permission
+    /// macOS drops them silently, so show the explanation instead.
     @discardableResult
-    static func ensureAccessibility() -> Bool {
-        guard AccessibilityAlertHelper.isAccessibilityGranted else {
-            AccessibilityAlertHelper.showAccessibilityAlert()
+    static func ensurePasteAccess() -> Bool {
+        guard PasteAccess.isGranted else {
+            PasteAccess.showMissingAccessAlert()
             return false
         }
         return true
@@ -31,7 +31,7 @@ enum PasteSimulator {
     /// previous ⌘V was posted (it would be pasted twice, the earlier never).
     nonisolated private static let queue = DispatchQueue(label: "PasteSimulator", qos: .userInitiated)
 
-    /// Posts ⌘V after `delay`, or shows the Accessibility alert. For an item
+    /// Posts ⌘V after `delay`, or explains the missing permission. For an item
     /// already on the pasteboard.
     static func paste(after delay: TimeInterval = defaultDelay) {
         paste(after: delay) { true }
@@ -49,7 +49,7 @@ enum PasteSimulator {
         readTimeout: TimeInterval = 3,
         writing write: @escaping @MainActor () -> Bool
     ) {
-        guard ensureAccessibility() else { return }
+        guard ensurePasteAccess() else { return }
         queue.async {
             usleep(UInt32(max(0, delay) * 1_000_000))
             let wrote = DispatchQueue.main.sync { MainActor.assumeIsolated { write() } }

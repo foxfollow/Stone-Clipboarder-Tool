@@ -86,10 +86,12 @@ class HotkeyManager: ObservableObject {
                 &hotkeyID
             )
 
-            if status == noErr {
-                Task { @MainActor in
-                    manager.handleHotkeyPressed(hotkeyID.id)
-                }
+            // Other signatures belong to TransientHotkey.
+            guard status == noErr, hotkeyID.signature == OSType(0x5343_4254) else {  // "SCBT"
+                return OSStatus(eventNotHandledErr)
+            }
+            Task { @MainActor in
+                manager.handleHotkeyPressed(hotkeyID.id)
             }
 
             return noErr

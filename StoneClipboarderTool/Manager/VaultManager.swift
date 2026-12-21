@@ -25,6 +25,13 @@ final class VaultManager: ObservableObject {
     @Published private(set) var isUnlocked = false
     /// Decrypted entries, in display order; empty while locked.
     @Published private(set) var entries: [VaultPayload] = []
+    /// Folders in bar order; empty while locked.
+    @Published private(set) var folders: [VaultFolder] = []
+    /// Where new passwords go (⌥K); nil = no folder. Sealed with the folders.
+    @Published private(set) var defaultFolderID: UUID?
+    /// The folder chips last on on the Passwords tab, for
+    /// `VaultStartFolder.lastUsed`. Forgotten when the vault locks.
+    var lastFolderSelection: VaultFolderSelection?
     /// True while the Touch ID / password prompt is up: the Quick Picker
     /// stays open although another process has the focus.
     @Published private(set) var isAuthenticating = false
@@ -68,6 +75,9 @@ final class VaultManager: ObservableObject {
     /// Bumped by every `lock()`: an unlock that was in flight when the user
     /// locked (Touch ID up, Keychain prompt, PBKDF2) is dropped, not applied.
     private var lockGeneration = 0
+    /// False when `folders.sctv` exists but didn't open: folder changes are
+    /// refused, so the file isn't overwritten with an empty list.
+    private var foldersWritable = true
 
     nonisolated(unsafe) private var expiryTimer: Timer?
     nonisolated(unsafe) private var workspaceObservers: [NSObjectProtocol] = []
@@ -186,8 +196,9 @@ final class VaultManager: ObservableObject {
         /// A password was given, but the key isn't wrapped with one: only
         /// Touch ID may open it.
         case needsTouchID
-        /// Entries exist but their key is gone from the Keychain. A new key
-        /// would leave them unreadable for good, so none is made.
+        /// Sealed files (entries or the folder list) exist but their key is
+        /// gone from the Keychain. A new key would leave them unreadable for
+        /// good, so none is made.
         case keyMissing
     }
 
@@ -197,7 +208,9 @@ final class VaultManager: ObservableObject {
     private func loadKeyAndUnlock(password: String?, generation: Int) async -> Bool {
         let provider = keyProvider
         let fingerprintProvider = fingerprintKeyProvider
-        let hasEntries = store.hasEntries
+        // The folder list counts too: under a new key it would never open
+        // again, and folder changes would be refused for good.
+        let hasSealedFiles = store.hasEntries || store.hasFolders
         let loaded: Result<(SymmetricKey, SymmetricKey?), Error> = await Task.detached(priority: .userInitiated) {
             Result {
                 let key: SymmetricKey
@@ -213,7 +226,7 @@ final class VaultManager: ObservableObject {
                     if let data {
                         key = try VaultCrypto.key(from: data)
                     } else {
-                        guard !hasEntries else { throw KeyLoadFailure.keyMissing }
+                        guard !hasSealedFiles else { throw KeyLoadFailure.keyMissing }
                         key = try provider.loadOrCreateKey()
                     }
                 }
@@ -240,7 +253,7 @@ final class VaultManager: ObservableObject {
             onUnlocked?(entries)
             return true
         case .failure(KeyLoadFailure.keyMissing):
-            ErrorLogger.shared.log("The vault key is missing while entries exist", category: "Vault")
+            ErrorLogger.shared.log("The vault key is missing while sealed files exist", category: "Vault")
             statusMessage = "The key of your saved passwords is missing from the Keychain, so they can't be opened. Delete All Passwords in Settings starts over."
             return false
         case .failure(KeyLoadFailure.needsTouchID):
@@ -348,6 +361,9 @@ final class VaultManager: ObservableObject {
         expiryTimer = nil
         key = nil
         entries = []
+        folders = []
+        defaultFolderID = nil
+        lastFolderSelection = nil
         isUnlocked = false
         policy.reset()
     }
@@ -479,8 +495,9 @@ final class VaultManager: ObservableObject {
     }
 
     /// Adds a copy of `payload` at the end, unless the same content is
-    /// already there. Needs an unlocked vault.
-    func add(_ payload: VaultPayload) -> AddResult {
+    /// already there. Needs an unlocked vault. `intoDefaultFolder` files an
+    /// entry that names no folder into `defaultFolderID`.
+    func add(_ payload: VaultPayload, intoDefaultFolder: Bool = false) -> AddResult {
         guard isUnlocked, let key else { return .locked }
         guard payload.hasContent else { return .nothingToAdd }
         if let existing = VaultPayload.duplicate(of: payload, in: entries) {
@@ -489,6 +506,10 @@ final class VaultManager: ObservableObject {
         }
         var entry = payload
         entry.orderIndex = (entries.map(\.orderIndex).max() ?? -1) + 1
+        entry.folderIDs = knownFolderIDs(entry.folderIDs ?? [])
+        if entry.isUnfiled, intoDefaultFolder, let defaultFolderID {
+            entry.folderIDs = [defaultFolderID]
+        }
         do {
             try store.save(entry, with: key)
         } catch {
@@ -536,27 +557,179 @@ final class VaultManager: ObservableObject {
     }
 
     /// Moves an entry up (negative) or down; renumbers the order 0…n-1 and
-    /// saves only the entries whose place changed.
+    /// saves only the entries whose place changed. With `visible` (the ids
+    /// a folder or search shows, in order) it passes the neighbors listed
+    /// there, so it moves one row on screen whatever lies between.
     @discardableResult
-    func move(_ id: UUID, by offset: Int) -> Bool {
-        guard isUnlocked, let key, let from = entries.firstIndex(where: { $0.id == id }) else { return false }
-        let to = from + offset
-        guard offset != 0, entries.indices.contains(to) else { return false }
-
-        var reordered = entries
-        let moved = reordered.remove(at: from)
-        reordered.insert(moved, at: to)
-        for index in reordered.indices where reordered[index].orderIndex != index {
-            reordered[index].orderIndex = index
+    func move(_ id: UUID, by offset: Int, among visible: [UUID]? = nil) -> Bool {
+        guard isUnlocked, let key, offset != 0,
+              let reordered = Self.reordered(entries, moving: id, by: offset, among: visible)
+        else { return false }
+        var saved = reordered
+        for index in saved.indices where saved[index].orderIndex != index {
+            saved[index].orderIndex = index
             do {
-                try store.save(reordered[index], with: key)
+                try store.save(saved[index], with: key)
             } catch {
                 ErrorLogger.shared.log("Failed to reorder the vault", category: "Vault", error: error)
                 reloadEntries()
                 return false
             }
         }
-        entries = reordered
+        entries = saved
+        noteUse()
+        return true
+    }
+
+    /// `entries` with `id` moved past `offset` of its neighbors in `visible`
+    /// (all entries when nil); nil when it can't move that way.
+    nonisolated static func reordered(
+        _ entries: [VaultPayload], moving id: UUID, by offset: Int, among visible: [UUID]?
+    ) -> [VaultPayload]? {
+        let shown = visible ?? entries.map(\.id)
+        guard let position = shown.firstIndex(of: id), shown.indices.contains(position + offset),
+              let from = entries.firstIndex(where: { $0.id == id })
+        else { return nil }
+        let neighbor = shown[position + offset]
+        var reordered = entries
+        let moved = reordered.remove(at: from)
+        guard let neighborIndex = reordered.firstIndex(where: { $0.id == neighbor }) else { return nil }
+        reordered.insert(moved, at: offset < 0 ? neighborIndex : neighborIndex + 1)
+        return reordered
+    }
+
+    // MARK: - Folders
+
+    /// Sets the folders an entry is in (empty = none). Unknown ids are dropped.
+    @discardableResult
+    func setFolders(_ id: UUID, to folderIDs: [UUID]) -> Bool {
+        // The folder list didn't open: every id would look unknown and be
+        // dropped from the entry for good.
+        guard foldersWritable else { return false }
+        let wanted = knownFolderIDs(folderIDs)
+        guard let current = entry(withID: id) else { return false }
+        guard Set(current.folderIDs ?? []) != Set(wanted) else { return true }
+        return update(id) { $0.folderIDs = wanted.isEmpty ? nil : wanted }
+    }
+
+    /// Adds the entry to a folder, or takes it out when it is in it.
+    @discardableResult
+    func toggleFolder(_ folderID: UUID, of id: UUID) -> Bool {
+        guard folders.contains(where: { $0.id == folderID }), let current = entry(withID: id) else { return false }
+        var ids = current.folderIDs ?? []
+        if let index = ids.firstIndex(of: folderID) {
+            ids.remove(at: index)
+        } else {
+            ids.append(folderID)
+        }
+        return setFolders(id, to: ids)
+    }
+
+    /// Adds the entry to a folder (a drop on a chip); true when it is in it.
+    @discardableResult
+    func addToFolder(_ folderID: UUID, entry id: UUID) -> Bool {
+        guard let current = entry(withID: id) else { return false }
+        if current.isIn(folder: folderID) { return true }
+        return setFolders(id, to: (current.folderIDs ?? []) + [folderID])
+    }
+
+    /// Adds a folder at the end of the bar; its id, nil when locked or the
+    /// name is empty. `isDefault` makes new passwords go into it.
+    @discardableResult
+    func createFolder(
+        name: String, icon: CategoryIcon = VaultFolder.defaultIcon, colorHex: String? = nil, isDefault: Bool = false
+    ) -> UUID? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let folder = VaultFolder(name: trimmed, icon: icon, colorHex: colorHex)
+        guard saveFolders(folders + [folder], defaultFolderID: isDefault ? folder.id : defaultFolderID) else {
+            return nil
+        }
+        return folder.id
+    }
+
+    /// Renames a folder and sets its icon and color. An empty name keeps
+    /// the old one.
+    @discardableResult
+    func updateFolder(_ id: UUID, name: String, icon: CategoryIcon, colorHex: String?) -> Bool {
+        guard let index = folders.firstIndex(where: { $0.id == id }) else { return false }
+        var changed = folders
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { changed[index].name = trimmed }
+        changed[index].icon = icon
+        changed[index].colorHex = colorHex
+        return saveFolders(changed)
+    }
+
+    /// Where new passwords go; nil = no folder.
+    @discardableResult
+    func setDefaultFolder(_ id: UUID?) -> Bool {
+        if let id, !folders.contains(where: { $0.id == id }) { return false }
+        guard id != defaultFolderID else { return isUnlocked }
+        return saveFolders(folders, defaultFolderID: id)
+    }
+
+    /// Moves a folder earlier (negative) or later in the bar.
+    @discardableResult
+    func moveFolder(_ id: UUID, by offset: Int) -> Bool {
+        guard let from = folders.firstIndex(where: { $0.id == id }) else { return false }
+        let to = min(max(from + offset, 0), folders.count - 1)
+        guard to != from else { return false }
+        var changed = folders
+        changed.insert(changed.remove(at: from), at: to)
+        return saveFolders(changed)
+    }
+
+    /// Deletes a folder; its entries stay, in their other folders or none.
+    /// The list is saved first: if that fails nothing has changed, and an
+    /// entry that can't be saved afterwards only keeps an id that
+    /// `reloadEntries` ignores.
+    @discardableResult
+    func deleteFolder(_ id: UUID) -> Bool {
+        guard isUnlocked, let key, folders.contains(where: { $0.id == id }),
+              saveFolders(
+                folders.filter { $0.id != id }, defaultFolderID: defaultFolderID == id ? nil : defaultFolderID)
+        else { return false }
+        for index in entries.indices where entries[index].isIn(folder: id) {
+            var entry = entries[index]
+            let rest = (entry.folderIDs ?? []).filter { $0 != id }
+            entry.folderIDs = rest.isEmpty ? nil : rest
+            do {
+                try store.save(entry, with: key)
+            } catch {
+                ErrorLogger.shared.log(
+                    "Failed to take an entry out of a deleted vault folder", category: "Vault", error: error)
+            }
+            entries[index] = entry
+        }
+        if var last = lastFolderSelection {
+            last.keep(only: Array(last.selected).filter { $0 != .folder(id) })
+            lastFolderSelection = last
+        }
+        return true
+    }
+
+    /// `ids` without unknown folders or repeats, in their order.
+    private func knownFolderIDs(_ ids: [UUID]) -> [UUID] {
+        let known = Set(folders.map(\.id))
+        var seen = Set<UUID>()
+        return ids.filter { known.contains($0) && seen.insert($0).inserted }
+    }
+
+    private func saveFolders(_ changed: [VaultFolder]) -> Bool {
+        saveFolders(changed, defaultFolderID: defaultFolderID)
+    }
+
+    private func saveFolders(_ changed: [VaultFolder], defaultFolderID newDefault: UUID?) -> Bool {
+        guard isUnlocked, let key, foldersWritable else { return false }
+        do {
+            try store.saveFolders(VaultFolderIndex(folders: changed, defaultFolderID: newDefault), with: key)
+        } catch {
+            ErrorLogger.shared.log("Failed to save the vault folders", category: "Vault", error: error)
+            return false
+        }
+        folders = changed
+        defaultFolderID = newDefault
         noteUse()
         return true
     }
@@ -576,6 +749,7 @@ final class VaultManager: ObservableObject {
             passwordHint = ""
             unreadableCount = 0
             statusMessage = nil
+            foldersWritable = true
         } catch {
             ErrorLogger.shared.log("Failed to delete the vault", category: "Vault", error: error)
             statusMessage = "Couldn't delete every saved password."
@@ -602,6 +776,33 @@ final class VaultManager: ObservableObject {
         let result = store.loadAll(with: key)
         entries = result.entries
         unreadableCount = result.unreadableCount
+        switch store.loadFolders(with: key) {
+        case .loaded(let index):
+            folders = index.folders
+            defaultFolderID = index.defaultFolderID.flatMap { id in folders.contains { $0.id == id } ? id : nil }
+            foldersWritable = true
+        case .missing:
+            folders = []
+            defaultFolderID = nil
+            foldersWritable = true
+        case .unreadable:
+            folders = []
+            defaultFolderID = nil
+            foldersWritable = false
+            ErrorLogger.shared.log("The vault folders could not be opened", category: "Vault")
+        }
+        // Folders that are gone don't count. Not while the folder list
+        // didn't open: then every id would look gone, and the next save of
+        // an entry (a rename, a move) would take it out of its folders for good.
+        if foldersWritable {
+            let known = Set(folders.map(\.id))
+            for index in entries.indices {
+                if let ids = entries[index].folderIDs, ids.contains(where: { !known.contains($0) }) {
+                    let rest = ids.filter(known.contains)
+                    entries[index].folderIDs = rest.isEmpty ? nil : rest
+                }
+            }
+        }
         if result.unreadableCount > 0 {
             ErrorLogger.shared.log(
                 "\(result.unreadableCount) vault entries could not be opened", category: "Vault")

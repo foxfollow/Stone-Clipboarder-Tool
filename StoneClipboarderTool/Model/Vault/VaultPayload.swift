@@ -30,6 +30,9 @@ struct VaultPayload: Codable, Equatable, Identifiable, Sendable {
     var icon: CategoryIcon?
     /// "#RRGGBB" for the icon; nil = the type's color.
     var colorHex: String?
+    /// The `VaultFolder`s it is in, in no order; nil or empty = none.
+    /// Optional, so entries sealed before folders still decode.
+    var folderIDs: [UUID]?
 
     init(
         id: UUID = UUID(),
@@ -43,7 +46,8 @@ struct VaultPayload: Codable, Equatable, Identifiable, Sendable {
         createdAt: Date = Date(),
         orderIndex: Int = 0,
         icon: CategoryIcon? = nil,
-        colorHex: String? = nil
+        colorHex: String? = nil,
+        folderIDs: [UUID]? = nil
     ) {
         self.id = id
         self.itemType = itemType
@@ -57,6 +61,7 @@ struct VaultPayload: Codable, Equatable, Identifiable, Sendable {
         self.orderIndex = orderIndex
         self.icon = icon
         self.colorHex = colorHex
+        self.folderIDs = folderIDs
     }
 
     /// Copies a history item's content and title. Returns nil when the item
@@ -75,6 +80,14 @@ struct VaultPayload: Codable, Equatable, Identifiable, Sendable {
             createdAt: createdAt,
             orderIndex: orderIndex)
         guard hasContent else { return nil }
+    }
+
+    func isIn(folder id: UUID) -> Bool {
+        folderIDs?.contains(id) == true
+    }
+
+    var isUnfiled: Bool {
+        folderIDs?.isEmpty ?? true
     }
 
     /// Whether there is something to paste, by type.

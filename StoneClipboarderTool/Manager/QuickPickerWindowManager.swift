@@ -91,6 +91,8 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
     /// The user turned to Settings (⌘, or a click) while the picker was open.
     private var settingsBecameKey = false
     private var settingsKeyObserver: NSObjectProtocol?
+    /// The user clicked the app's Dock icon since the picker opened.
+    private var appWasReopened = false
     private var menuBarRefreshCallback: (() -> Void)?
     /// Where the user last left the picker. Kept for this session only: the
     /// picker opens centered after every launch.
@@ -166,6 +168,7 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
             return
         }
 
+        appWasReopened = false
         // Store the currently active app so we can return focus to it later
         previousApp = NSWorkspace.shared.frontmostApplication
         settingsWasVisibleAtOpen = NSApp.windows.contains { Self.isSettingsWindow($0) && $0.isVisible }
@@ -327,7 +330,18 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
         setupSettingsKeyObserver()
     }
 
-    func hideQuickPicker() {
+    /// `focusMovedAway`: another app took the focus (a click on it, Quick
+    /// Look's "Open with…" launching an app). Then nothing is activated:
+    /// handing the focus back to the app from before the picker would put
+    /// it over the app the user just went to.
+    ///
+    /// `confirmFocusAfter`: the close came from a click outside, which may
+    /// activate no app (the Dock, a menu bar extra, Notification Center). If
+    /// this app is still active that long after, the focus goes where it
+    /// would have gone without `focusMovedAway`, so the keyboard isn't left
+    /// with a hidden app. Not when the click brought up a window of this app
+    /// (its Dock icon): that one keeps the focus.
+    func hideQuickPicker(focusMovedAway: Bool = false, confirmFocusAfter delay: TimeInterval? = nil) {
         pendingQLDismiss?.cancel()
         pendingQLDismiss = nil
         removeResignActiveObserver()
@@ -348,18 +362,39 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
 
         self.window = nil
 
-        let settingsWindow = NSApp.windows.first { Self.isSettingsWindow($0) && $0.isVisible }
-        switch Self.focusAfterClosing(
-            settingsVisible: settingsWindow != nil,
+        let settingsVisible = NSApp.windows.contains { Self.isSettingsWindow($0) && $0.isVisible }
+        let previousAppIsSelf = previousApp?.processIdentifier == ProcessInfo.processInfo.processIdentifier
+        let focus = Self.focusAfterClosing(
+            settingsVisible: settingsVisible,
             settingsWasVisibleAtOpen: settingsWasVisibleAtOpen,
-            previousAppIsSelf: previousApp?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
-            settingsBecameKey: settingsBecameKey
-        ) {
-        case .settings:
-            NSApp.activate(ignoringOtherApps: true)
-            settingsWindow?.makeKeyAndOrderFront(nil)
-        case .previousApp:
-            previousApp?.activate(options: [])
+            previousAppIsSelf: previousAppIsSelf,
+            settingsBecameKey: settingsBecameKey,
+            focusMovedAway: focusMovedAway
+        )
+        if focus == .unchanged, let delay {
+            let fallback = Self.focusAfterClosing(
+                settingsVisible: settingsVisible,
+                settingsWasVisibleAtOpen: settingsWasVisibleAtOpen,
+                previousAppIsSelf: previousAppIsSelf,
+                settingsBecameKey: settingsBecameKey
+            )
+            let previous = previousApp
+            // Closing the picker can make an open window behind the previous
+            // app key by itself; only one that becomes key later is the user's.
+            DispatchQueue.main.async { [weak self] in
+                let keyAfterClosing = NSApp.keyWindow
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, Self.returnsFocusAfterClick(
+                        appIsActive: NSApp.isActive,
+                        pickerIsOpen: self.window != nil,
+                        ownWindowCameForward: self.appWasReopened
+                            || (NSApp.keyWindow != nil && NSApp.keyWindow !== keyAfterClosing))
+                    else { return }
+                    self.moveFocus(to: fallback, previousApp: previous)
+                }
+            }
+        } else {
+            moveFocus(to: focus, previousApp: previousApp)
         }
         previousApp = nil
         settingsWasVisibleAtOpen = false
@@ -611,7 +646,10 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
                 self.pendingQLDismiss?.cancel()
                 let work = DispatchWorkItem { [weak self] in
                     self?.pendingQLDismiss = nil
-                    self?.hideQuickPicker()
+                    // Maybe "Open with…": the app it launches comes forward.
+                    // Launching can take a moment, so wait longer before
+                    // deciding that no app took the focus.
+                    self?.hideQuickPicker(focusMovedAway: true, confirmFocusAfter: 1.5)
                 }
                 self.pendingQLDismiss = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
@@ -623,7 +661,9 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
                 return
             }
 
-            self.hideQuickPicker()
+            // The clicked app takes the focus itself, unless it was the
+            // Dock, a menu bar extra or another place that activates nothing.
+            self.hideQuickPicker(focusMovedAway: true, confirmFocusAfter: 0.4)
         }
     }
 
@@ -719,13 +759,17 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
                         // The Touch ID / password prompt is another process:
                         // the picker waits for it.
                         if self.isVaultAuthenticating { return }
+                        let resigned = self.window
                         // Delay slightly so "Open with" button action fires and temp files survive.
                         // Checked then, not now: the Colors panel hides once
                         // the app is really inactive (another app was
                         // clicked), and the picker closes with it.
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                            guard !self.keepsPickerOpen else { return }
-                            self.hideQuickPicker()
+                            // The user is back already, or that picker is
+                            // gone: closing now would leave the keyboard
+                            // with a hidden app.
+                            guard !self.keepsPickerOpen, !NSApp.isActive, self.window === resigned else { return }
+                            self.hideQuickPicker(focusMovedAway: true)
                         }
                     }
                 }
@@ -790,21 +834,52 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
         }
     }
 
+    private func moveFocus(to focus: FocusAfterClosing, previousApp: NSRunningApplication?) {
+        switch focus {
+        case .settings:
+            NSApp.activate(ignoringOtherApps: true)
+            NSApp.windows.first { Self.isSettingsWindow($0) && $0.isVisible }?.makeKeyAndOrderFront(nil)
+        case .previousApp:
+            previousApp?.activate(options: [])
+        case .unchanged:
+            break
+        }
+    }
+
     enum FocusAfterClosing: Equatable {
         case settings
         case previousApp
+        /// Another app has the focus already: leave it there.
+        case unchanged
     }
 
     /// Where focus goes when the picker closes. Settings keeps it when the
     /// user was in Settings, opened them from the picker, or turned to them
     /// while it was open (⌘, or a click). Settings merely open behind
-    /// another app don't: a paste goes to that app.
+    /// another app don't: a paste goes to that app. When another app took
+    /// the focus (`focusMovedAway`) nothing changes, or the app from before
+    /// the picker would cover the one the user just went to.
     nonisolated static func focusAfterClosing(
         settingsVisible: Bool, settingsWasVisibleAtOpen: Bool, previousAppIsSelf: Bool,
-        settingsBecameKey: Bool = false
+        settingsBecameKey: Bool = false, focusMovedAway: Bool = false
     ) -> FocusAfterClosing {
+        if focusMovedAway { return .unchanged }
         guard settingsVisible else { return .previousApp }
         return previousAppIsSelf || !settingsWasVisibleAtOpen || settingsBecameKey ? .settings : .previousApp
+    }
+
+    /// Whether the focus goes back after a click outside closed the picker:
+    /// only when this app still has it and shows nothing the user asked for.
+    nonisolated static func returnsFocusAfterClick(
+        appIsActive: Bool, pickerIsOpen: Bool, ownWindowCameForward: Bool
+    ) -> Bool {
+        appIsActive && !pickerIsOpen && !ownWindowCameForward
+    }
+
+    /// The Dock icon was clicked: a window of this app comes forward, and
+    /// closing the picker must not put the previous app over it.
+    func noteAppReopened() {
+        appWasReopened = true
     }
 
     private static func isSettingsWindow(_ window: NSWindow) -> Bool {

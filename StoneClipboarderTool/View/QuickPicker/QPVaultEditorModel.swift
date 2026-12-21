@@ -5,7 +5,8 @@
 
 import SwiftUI
 
-/// State behind ⌥E on the Passwords tab: rename, move and delete one entry.
+/// State behind ⌥E on the Passwords tab: rename, put into folders, move
+/// and delete one entry.
 /// Changes go through VaultManager; the view reads only these fields.
 @MainActor
 final class QPVaultEditorModel: ObservableObject {
@@ -24,6 +25,9 @@ final class QPVaultEditorModel: ObservableObject {
     @Published var color: Color
     /// The picker popover.
     @Published var isPickingIcon = false
+    /// The folders it is in after save (⌥1…⌥9 or a click toggles one).
+    @Published private(set) var folderIDs: [UUID]
+    let folders: [VaultFolder]
 
     /// The eye (⌥R): the content shows in the card.
     @Published var isRevealed = false
@@ -32,9 +36,15 @@ final class QPVaultEditorModel: ObservableObject {
     let revealImageData: Data?
 
     private let vaultManager: VaultManager
+    /// The ids the tab lists (folder and search applied): ⌥↑ / ⌥↓ move
+    /// past these neighbors and the position counts among them.
+    private let visibleIDs: () -> [UUID]
 
-    init(entry: VaultPayload, vaultManager: VaultManager) {
+    init(entry: VaultPayload, vaultManager: VaultManager, visibleIDs: @escaping () -> [UUID]) {
         self.vaultManager = vaultManager
+        self.visibleIDs = visibleIDs
+        folderIDs = entry.folderIDs ?? []
+        folders = vaultManager.folders
         entryID = entry.id
         typeSymbol = entry.itemType == .text ? "key.horizontal.fill" : entry.itemType.sfSybmolName
         typeColor = entry.itemType.sybmolColor
@@ -66,10 +76,34 @@ final class QPVaultEditorModel: ObservableObject {
         icon ?? .symbol(typeSymbol)
     }
 
-    /// Title, icon and color (⏎ / Save).
+    func isIn(_ folder: VaultFolder) -> Bool {
+        folderIDs.contains(folder.id)
+    }
+
+    /// Puts it into the folder or takes it out (saved with the rest).
+    func toggle(_ folder: VaultFolder) {
+        if let index = folderIDs.firstIndex(of: folder.id) {
+            folderIDs.remove(at: index)
+        } else {
+            folderIDs.append(folder.id)
+        }
+    }
+
+    /// ⌥1…⌥9: the folder at that place in the bar.
+    func toggleFolder(number: Int) {
+        guard let folder = folders[safe: number - 1] else { return }
+        toggle(folder)
+    }
+
+    func clearFolders() {
+        folderIDs = []
+    }
+
+    /// Title, icon, color and folder (⏎ / Save).
     func save() {
         vaultManager.rename(entryID, to: title)
         vaultManager.setAppearance(entryID, icon: icon, colorHex: icon == nil ? nil : ItemCategory.hex(from: color))
+        vaultManager.setFolders(entryID, to: folderIDs)
     }
 
     func resetAppearance() {
@@ -78,7 +112,7 @@ final class QPVaultEditorModel: ObservableObject {
     }
 
     func move(by offset: Int) {
-        vaultManager.move(entryID, by: offset)
+        vaultManager.move(entryID, by: offset, among: visibleIDs())
         refresh()
     }
 
@@ -89,7 +123,14 @@ final class QPVaultEditorModel: ObservableObject {
     }
 
     private func refresh() {
-        count = vaultManager.entries.count
-        position = vaultManager.entries.firstIndex { $0.id == entryID }
+        let visible = visibleIDs()
+        count = visible.count
+        position = visible.firstIndex(of: entryID)
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }
