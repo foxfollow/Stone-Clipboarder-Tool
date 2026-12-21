@@ -152,7 +152,7 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 
 1. Open `StoneClipboarderTool.xcodeproj` in Xcode
 2. Build and run the project
-3. Grant Accessibility permission when asked (needed to paste into other apps)
+3. Allow pasting when asked (Settings → Permissions). It lets the app send ⌘V to the app you paste into; macOS 27.3+ lists it under Privacy & Security → System & App Protection Override, earlier versions under Accessibility
 
 The app uses SwiftUI and SwiftData for a modern, native macOS experience.
 

@@ -1665,8 +1665,8 @@ struct QuickPickerView: View {
         } else {
             items.forEach { viewModel.markItemAccessed($0) }
             onClose()
-            // One Accessibility alert up front rather than one per item.
-            guard PasteSimulator.ensureAccessibility() else { return }
+            // One permission alert up front rather than one per item.
+            guard PasteSimulator.ensurePasteAccess() else { return }
             pasteSequentially(items, formatted: formatted)
         }
     }
@@ -1947,7 +1947,7 @@ struct QuickPickerView: View {
 
         guard let text = targetText, !text.isEmpty else { return }
 
-        guard PasteSimulator.ensureAccessibility() else { return }
+        guard PasteSimulator.ensurePasteAccess() else { return }
         // Typed out counts as used: up to the top like a paste, but the
         // pasteboard stays as it was.
         viewModel.moveToTop(typedItems)
@@ -1968,7 +1968,7 @@ struct QuickPickerView: View {
             AlertSound.beep(settingsManager)
             return
         }
-        guard PasteSimulator.ensureAccessibility() else { return }
+        guard PasteSimulator.ensurePasteAccess() else { return }
         onClose()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             onTypePaste(text)
@@ -2105,7 +2105,7 @@ struct QuickPickerView: View {
         }
         if typeOut {
             guard let text = vaultManager.typeableText(of: entry.id),
-                  PasteSimulator.ensureAccessibility() else { return }
+                  PasteSimulator.ensurePasteAccess() else { return }
             onClose()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { onTypePaste(text) }
         } else {
@@ -2201,7 +2201,7 @@ struct QuickPickerView: View {
         vaultManager.checkExpiry()
         guard let entry = vaultEntries[safe: vaultIndex],
               let text = vaultManager.typeableText(of: entry.id),
-              PasteSimulator.ensureAccessibility() else { return }
+              PasteSimulator.ensurePasteAccess() else { return }
         onClose()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             onTypePaste(text)

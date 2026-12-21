@@ -61,7 +61,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .pins: return "Pins"
         case .passwords: return "Passwords"
         case .excludedApps: return "Excluded Apps"
-        case .accessibility: return "Accessibility"
+        case .accessibility: return "Permissions"
         case .about: return "About"
         }
     }
@@ -75,7 +75,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .pins: return "Floating clipboard windows that stay on top of every Space."
         case .passwords: return "Encrypted passwords in the Quick Picker: unlocking, auto-lock and an optional password."
         case .excludedApps: return "Apps whose clipboard content is never saved."
-        case .accessibility: return "Login behavior and macOS accessibility permission."
+        case .accessibility: return "Login behavior and the permission to paste into other apps."
         case .about: return "Version, links, and feedback."
         }
     }

@@ -168,7 +168,6 @@ struct HotkeyConfigRow: View {
     @State private var isRecording = false
     @State private var recordedShortcut = ""
     @State private var eventMonitor: Any?
-    @State private var globalEventMonitor: Any?
     @State private var blockedShortcut = ""
 
     private var rowOpacity: Double {
@@ -296,13 +295,6 @@ struct HotkeyConfigRow: View {
             handleKeyEvent(event)
             return nil  // Consume ALL events during recording
         }
-
-        // Add global monitor to catch system shortcuts
-        globalEventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown]) { event in
-            if isRecording {
-                handleKeyEvent(event)
-            }
-        }
     }
 
     private func stopRecording() {
@@ -314,11 +306,6 @@ struct HotkeyConfigRow: View {
         if let monitor = eventMonitor {
             NSEvent.removeMonitor(monitor)
             eventMonitor = nil
-        }
-
-        if let globalMonitor = globalEventMonitor {
-            NSEvent.removeMonitor(globalMonitor)
-            globalEventMonitor = nil
         }
 
         if let shortcut = HotkeyShortcut(recordedShortcut), !shortcut.isReservedBySystem {

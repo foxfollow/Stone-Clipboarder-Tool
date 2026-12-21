@@ -9,9 +9,10 @@ hand with this list.
 
 1. Build and run the app. A Debug build signed by Xcode runs sandboxed and
    keeps its own data; an unsigned build shares the installed app's history.
-2. Grant Accessibility in System Settings → Privacy & Security →
-   Accessibility. Without it hotkeys still copy, but pasting (⌘V and
-   type-out) shows an alert instead.
+2. Allow pasting: Settings → Permissions → Allow Pasting. macOS 27.3 and
+   later list it under Privacy & Security → System & App Protection
+   Override, earlier versions under Accessibility. Without it hotkeys
+   still copy, but pasting (⌘V and type-out) shows an alert instead.
 3. Have some text, an image (a screenshot copied with ⌃⇧⌘4) and a file
    (copy one in Finder) ready.
 
@@ -135,7 +136,8 @@ all pins, ⌃⌥M save the clipboard to the history.
       minimized), without opening the main window; closing Settings
       removes the icon. Still right after a restart (login item).
 - [ ] ⌥⏎ on an image pastes its recognized text (OCR).
-- [ ] ⌘⇧⏎ types text out key by key; Esc stops it. Try a terminal, a
+- [ ] ⌘⇧⏎ types text out key by key; Esc stops it and doesn't reach the
+      target app (a dialog there stays open). Try a terminal, a
       remote desktop, a vSphere web console in Safari and in Chrome, and a
       Ukrainian keyboard layout: Latin letters, capitals and !@# arrive
       correctly. The typed item moves to the top of the history, but the

@@ -109,7 +109,9 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 | MainWindow | Find and bring forward the "Clipboard History" window |
 | SettingsWindow | Recognizes the Settings windows; while one is open (or minimized) the app is regular (Dock, ⌘Tab) even with "Show Main Window" off. AppDelegate watches them and sends a Dock click to Settings |
 | NSColorPanel+Open | `isOpen` / `closeIfOpen()` for the shared Colors panel without creating it |
-| PasteSimulator | ⌘V after a delay, or the Accessibility alert |
+| PasteSimulator | ⌘V after a delay, or the missing-permission alert (PasteAccess) |
+| PasteAccess | The app's one macOS permission: posting key events (`CGPreflightPostEventAccess` / `CGRequestPostEventAccess`), never the Accessibility API. Where macOS lists it (System & App Protection Override from 27.3, Accessibility before), the alert, opening Privacy & Security |
+| TransientHotkey | A Carbon hotkey that lives only while something runs (Esc during type-out): no permission needed, and the key doesn't reach the target app |
 | SyntheticKeyboard | Key events as a keyboard makes them, for PasteSimulator and TypePaster: modifiers as their own `flagsChanged` keys with device bits, a short hold per key, waiting for the shortcut's modifiers to be released. Remote desktops (Windows App) and web consoles need this. `releaseModifiers` first tells the target app every modifier is up: it saw the picker shortcut's ⌃⌥ go down, never up |
 | PasteboardFileStore | Temp files behind file items on the pasteboard |
 | PasteboardReadWatch | An image put on the pasteboard as a promise (PNG, TIFF); tells when another app read it, so a multi-paste writes the next image only then (`PasteSimulator.paste(readWatch:)`) |
@@ -124,7 +126,7 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 | Menu/ | MenuBarView (popover list of `SwipeableRow`s), MenuBarItemView, PauseTimerView |
 | QuickPicker/ | QuickPickerView (keys, tabs, multi-select, paste / OCR / type-out, ⌘⌥⇧⏎ types out the current pasteboard), QPItemList, QPItemRow, QPItemEditorView + QPItemEditorModel (⌥E: title, favorite, favorite order, ⌥K Move to Passwords, Delete… / ⌃⌥⌫ with ⏎ to confirm; renders from a snapshot); Passwords hits above another tab's search results (`vaultSearchHits`, by label only, while unlocked), QPVaultPane + QPVaultRow (the Passwords tab: lock screen, masked rows, the eye), QPVaultFolderBar (the folder chips of the unlocked Passwords tab; a dragged row (`VaultEntryDrag`, its id only) dropped on a chip joins that folder), QPVaultFolderEditorView + QPVaultFolderEditorModel (⌥F edit the open folder, ⌥N new: name, icon, color, "new passwords go here" (on for the first folder), ⌥↑/⌥↓ place, Make First, ⌃⌥⌫ delete; entries stay; also behind Settings' VaultFolderSheet), QPVaultEditorView + QPVaultEditorModel (⌥E on an entry: rename, ⌥1…⌥9 / chips folders, ⌥↑/⌥↓ among the listed entries, ⌃⌥⌫ delete (⏎ confirms), ⌥R the eye), `QPTab` (raw values stored in `quickPickerTabOrder`, `ordered(_:)`, ⌃1…⌃9 row mapping `row(forPasteNumber:)` / `pasteNumber(forRow:)`), QPWindowKeyObserver (panel key state for the orange "lost focus" frame), QPCategoryBar + `QPCategoryChip.chips` (category chips of the active tab), QPQuickLookCoordinator (native Quick Look through temp files; a Passwords entry goes to an owner-only `Secret_<uuid>` folder deleted when its preview closes; Passwords previews pick their panel with `vaultPreviewMode` through `QuickPickerWindowManager.vaultPreviewPanel`, default Apple Quick Look), QPCustomPreviewPanel (own panel from a `QPPreviewContent` snapshot, also used over full-screen apps; nothing on disk; ⌥Space makes it 85 % of the screen, or Quick Look full screen) |
 | Pins/ | PinContentView, PinChromeView (+ PinDragArea to move the pin), PinImageView, PinLiveText (VisionKit Live Text over an image pin: analyzed in memory on first hover, a bottom-right toggle; its overlay lets clicks through while off); all render from `PinViewState` |
-| Settings/ | `SettingsGroup` headings with `SettingsSection` pages: General (General, Hotkeys, Accessibility), Quick Picker (Quick Picker with QuickPickerTabOrderSection, Categories, Pins), Security (Passwords: PasswordsSettingsView + VaultPasswordSheet, PasswordFoldersSettingsSection (start folder, search every folder, default folder, the folder list; unlocks for it) + VaultFolderSheet, Excluded Apps), About. The sidebar's search field lists `SettingsSearchResults`; a pick scrolls the page (SettingsDetailContainer) to the row's `.settingsAnchor` and highlights it. Pages: Categories (CategoriesSettingsView, CategorySettingsRow, CategoryEditorView sheet, CategoryIconPicker), Pins, Excluded Apps (`@Query` is fine here), Accessibility, About. AppPickerView is shared by Excluded Apps and app groups |
+| Settings/ | `SettingsGroup` headings with `SettingsSection` pages: General (General, Hotkeys, Permissions), Quick Picker (Quick Picker with QuickPickerTabOrderSection, Categories, Pins), Security (Passwords: PasswordsSettingsView + VaultPasswordSheet, PasswordFoldersSettingsSection (start folder, search every folder, default folder, the folder list; unlocks for it) + VaultFolderSheet, Excluded Apps), About. The sidebar's search field lists `SettingsSearchResults`; a pick scrolls the page (SettingsDetailContainer) to the row's `.settingsAnchor` and highlights it. Pages: Categories (CategoriesSettingsView, CategorySettingsRow, CategoryEditorView sheet, CategoryIconPicker), Pins, Excluded Apps (`@Query` is fine here), Permissions (AccessibilitySettingsView: login item, paste permission), About. AppPickerView is shared by Excluded Apps and app groups |
 | Components/, Small/, Cells/ | Shared pieces: search bar, swipeable row, alerts, buttons, list cell, CategoryIconView, CategoryChipView |
 
 ## Cross-cutting
@@ -182,21 +184,21 @@ app's container for sandboxed Debug builds).
 | Clear a pasted password | ClipboardManager | `vaultClipboardClearSeconds` (30 s) |
 | Open-in-app temp copy | ExternalOpener | 60 s after writing |
 | Quick Look preview copy sweep | QPQuickLookCoordinator | 10 min + 1 s after each preview |
-| Accessibility status refresh | AccessibilitySettingsView | 2 s, while shown |
+| Paste permission status refresh | AccessibilitySettingsView | 2 s, while shown |
 
 ### Event monitors
 
 | Monitor | Where | Installed |
 | --- | --- | --- |
 | ⌘Q down / up (local) | AppDelegate | app lifetime / while ⌘Q is held |
-| Esc cancels type-out (global + local) | TypePaster | while typing |
+| Esc cancels type-out (TransientHotkey + local) | TypePaster | while typing |
 | Click outside, Esc (global; both ignored while `keepsPickerOpen`); key re-routing (local) | QuickPickerWindowManager | while the picker is open |
 | ⌘ / ⌃ held alone (flagsChanged: number hints), Tab, ⇧Tab (Tab only refocuses the search while it lost focus), ⌘1…⌘9 (tabs), ⌃1…⌃9 (paste that row; ⌃9 = last on Favs and Passwords), ⌥P, ⌥⏎, ⇧⏎, ⌥E, ⌥L, ⌥R and ⌃⌥⌫ (unlocked Passwords tab; ⌥ letters pass through while its password is typed), ⌥←/⌥→ and ⌥⇧←/⌥⇧→ (category chips, only while there are chips; folders on the unlocked Passwords tab), ⌥F / ⌥N / ⌥1…⌥9 (Passwords folders; ⌥1…⌥9 also in its ⌥E editor); in the ⌥E editors ⏎, Esc, ⌥F, ⌥K, ⌥R, ⌥↑/⌥↓, ⌃⌥⌫ (local; keys typed in the Colors panel pass through) | QuickPickerView `TabKeyInterceptor` | while the picker is open |
 | Screen lock, screen saver (distributed); sleep, display sleep, session switch (workspace) | VaultManager | app lifetime |
 | ⌘ held over click-through pins (global + local) | PinWindowController | while click-through is on |
 | ⌘C / ⌘W in a pin (local; ⌘C copies a text selection first, else the whole pin) | PinContentView `CommandKeyHandler` | while the pin is in a window |
 | Pinch, two-finger double-tap, ⌘+ / ⌘− / ⌘0 (local; ⌘-scroll via PinScrollView) | PinImageView | image pins |
-| Shortcut recording (local + global) | HotkeySettingsView | while recording |
+| Shortcut recording (local) | HotkeySettingsView | while recording |
 | Two-finger swipe (local) | SwipeableRow | while the row is in a window |
 
 ## Where to change…

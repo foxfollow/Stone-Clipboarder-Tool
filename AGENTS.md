@@ -150,6 +150,13 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
   `displayName`. Never rename or reorder a shipped raw value.
 - **Hotkeys.** Shortcut strings (`HotkeyConfig.shortcutKeys`) go through
   `HotkeyShortcut`, the one key table shared by recording and registration.
+- **Permissions.** The app asks macOS for one thing: posting key events
+  (`PasteAccess`, `CGRequestPostEventAccess`). Don't call the Accessibility
+  API (`AXIsProcessTrustedWithOptions`, `AXUIElement`), which puts the app
+  under "control your entire Mac". A key needed while another app is in
+  front goes through a Carbon hotkey (`TransientHotkey`). Esc in the Quick
+  Picker and ⌘ over click-through pins still use global key monitors, which
+  macOS feeds only once the app is allowed to paste.
 - **Logging.** `ErrorLogger.shared.log(_:category:error:)` for errors
   (unified log, plus the file when enabled) and `.debug(_:category:)` for
   diagnostics. No `print`.

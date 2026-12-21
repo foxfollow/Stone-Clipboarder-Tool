@@ -308,10 +308,11 @@ enum SettingsSearchIndex {
     private static let accessibility: [SettingsSearchEntry] = [
         entry("accessibility.login", "Start StoneClipboarder at login", .accessibility, "Launch at Login",
               keywords: ["login item", "autostart", "startup", "boot"]),
-        entry("accessibility.status", "Accessibility permission", .accessibility, "Accessibility Permission",
-              keywords: ["auto-paste", "privacy", "permission", "status"]),
-        entry("accessibility.open", "Open Accessibility Settings", .accessibility, "Accessibility Permission",
-              keywords: ["system settings", "grant"], note: "When access isn't granted",
+        entry("accessibility.status", "Paste permission", .accessibility, "Paste Permission",
+              keywords: ["auto-paste", "privacy", "permission", "status", "accessibility",
+                         "system & app protection override"]),
+        entry("accessibility.open", "Allow Pasting", .accessibility, "Paste Permission",
+              keywords: ["system settings", "grant", "accessibility"], note: "When access isn't granted",
               parent: "accessibility.status"),
     ]
 
