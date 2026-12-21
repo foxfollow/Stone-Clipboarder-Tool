@@ -3,236 +3,191 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stone Clipboarder landing mockup</title>
-<meta name="claude:search" content="A redesign mockup of the Stone Clipboarder Tool landing page, a free clipboard history manager for macOS. Warm stone and sand colours taken from the app icon, real app screenshots on a soft desktop backdrop, a three-step how-it-works strip, a bento grid of features, a privacy band and install options. Similar in spirit to polished Mac app sites.">
-<meta name="robots" content="noindex, nofollow">
-<link rel="icon" href="img/icon.png">
-<script>document.documentElement.classList.add('js')</script>
-<style>
-:root{color-scheme:light dark;
---bg:light-dark(#fbf9f6,#141210);--ink:light-dark(#1d1b18,#f2eee8);--mute:light-dark(#6f685e,#a69d90);
---card:light-dark(#ffffff,#1e1b18);--line:light-dark(#ebe5dc,#2c2823);
---sand:light-dark(#e6d3ba,#3a3127);--stone:#6b655b;--acc:light-dark(#2f2b26,#e6d3ba);--acc-ink:light-dark(#fff,#1d1b18)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-a{color:inherit}
-img{max-width:100%;height:auto;display:block}
-html{scroll-padding-top:80px}
-section{scroll-margin-top:80px}
-.w{max-width:1180px;margin:0 auto;padding:0 20px}
-h1,h2,h3{letter-spacing:-.03em;line-height:1.05;margin:0}
-h1{font-size:clamp(40px,6.4vw,72px);font-weight:800}
-h2{font-size:clamp(32px,4.2vw,48px);font-weight:750}
-h3{font-size:21px;font-weight:650;letter-spacing:-.015em}
-p{margin:0}
-.mute{color:var(--mute)}
-kbd{font:600 .82em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-bottom-width:2px;border-radius:7px;padding:2px 7px;white-space:nowrap}
-.btn{display:inline-flex;align-items:center;gap:9px;min-height:48px;padding:0 24px;border-radius:999px;font-weight:600;text-decoration:none;font-size:16px}
-.btn.p{background:var(--acc);color:var(--acc-ink)}
-.btn.s{border:1px solid var(--line);background:var(--card)}
-.btn:focus-visible{outline:3px solid var(--stone);outline-offset:3px}
-
-nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--line)}
-nav .w{display:flex;align-items:center;gap:28px;height:64px}
-nav .logo{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:auto}
-nav .logo img{width:30px;border-radius:8px}
-nav .links{display:flex;gap:24px;font-size:15px}
-nav .links a{text-decoration:none;color:var(--mute)}
-nav .links a:hover{color:var(--ink)}
-nav .btn{min-height:38px;padding:0 18px;font-size:14px}
-@media(max-width:760px){nav .links{display:none}}
-
-.hero{text-align:center;padding:80px 0 0}
-.hero .app{width:96px;margin:0 auto 28px;border-radius:22px;box-shadow:0 18px 40px -12px rgba(60,45,25,.35)}
-.hero p.lead{font-size:clamp(18px,2vw,21px);max-width:600px;margin:22px auto 34px}
-.hero .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.hero small{display:block;margin-top:16px;font-size:14px}
-.desk{margin:64px auto 0;max-width:1180px;border-radius:28px 28px 0 0;padding:70px 20px 0;
-background:radial-gradient(120% 90% at 20% 0%,#f1e3cf,transparent 60%),radial-gradient(90% 90% at 100% 100%,#cdb89c,transparent 60%),linear-gradient(160deg,#e9d8c0,#b9a184);
-display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:end;overflow:hidden}
-:root[data-theme=dark] .desk{background:radial-gradient(120% 90% at 20% 0%,#4a3e30,transparent 60%),linear-gradient(160deg,#2d261e,#191510)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .desk{background:radial-gradient(120% 90% at 20% 0%,#4a3e30,transparent 60%),linear-gradient(160deg,#2d261e,#191510)}}
-.desk picture{display:block}
-.desk img{border-radius:14px 14px 0 0;box-shadow:0 30px 70px -20px rgba(40,28,12,.55)}
-.desk .qp{align-self:center;transform:translateY(-10px)}
-.desk .qp img{border-radius:16px}
-@media(max-width:760px){.desk{grid-template-columns:1fr;padding-top:36px}.desk .main{display:none}.desk .qp{transform:none}.desk .qp img{border-radius:16px 16px 0 0}}
-
-.trust{border-block:1px solid var(--line);background:var(--card)}
-.trust .w{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding-block:26px;text-align:center;font-weight:600}
-.trust span{display:block;font-weight:400;font-size:14px;color:var(--mute)}
-@media(max-width:700px){.trust .w{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
-section{padding:110px 0}
-.head{max-width:680px;margin-bottom:52px}
-.head p{margin-top:16px;font-size:19px}
-
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.step{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px}
-.step .k{font-size:26px;margin-bottom:18px;display:flex;gap:6px;flex-wrap:wrap}
-.step p{margin-top:8px}
-@media(max-width:800px){.steps{grid-template-columns:1fr}}
-
-.bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:30px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
-.tile.big{grid-column:span 8}.tile.side{grid-column:span 4}.tile.mid{grid-column:span 6}.tile.sm{grid-column:span 3}
-.tile.sand{background:var(--sand);border-color:transparent}
-.tile .shot{margin:16px -30px -30px;padding:24px 24px 0;background:var(--bg);border-top:1px solid var(--line)}
-.tile .shot img{border-radius:12px 12px 0 0;box-shadow:0 14px 40px -16px rgba(40,28,12,.4);margin:0 auto}
-.tile .shot.tall img{max-height:340px;object-fit:cover;object-position:top}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:14px}
-.chip{font-size:14px;padding:6px 12px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
-@media(max-width:900px){.tile.big,.tile.mid,.tile.side{grid-column:span 12}.tile.sm{grid-column:span 6}}
-@media(max-width:560px){.tile.sm{grid-column:span 12}}
-
-.privacy{background:#2b2722;color:#f2eee8}
-.privacy .w{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:60px;align-items:center}
-.privacy .mute{color:#b5aa9b}
-.privacy ul{list-style:none;padding:0;margin:0;display:grid;gap:16px}
-.privacy li{background:#36312b;border-radius:16px;padding:18px 20px}
-.privacy li b{display:block;margin-bottom:2px}
-.privacy img{border-radius:16px;box-shadow:0 30px 60px -20px #000}
-@media(max-width:860px){.privacy .w{grid-template-columns:1fr}}
-
-.install{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.install .tile{min-height:220px}
-pre{margin:14px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px;font:14px/1.7 ui-monospace,Menlo,monospace;overflow-x:auto}
-@media(max-width:800px){.install{grid-template-columns:1fr}}
-
-.final{text-align:center;padding:120px 0}
-.final img{width:84px;margin:0 auto 26px;border-radius:20px}
-.final p{margin:18px auto 32px;max-width:520px;font-size:19px}
-
-footer{border-top:1px solid var(--line);padding:36px 0;font-size:14px}
-footer .w{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
-footer .w>:first-child{margin-right:auto}
-footer a{color:var(--mute);text-decoration:none}
-
-.js .rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
-.js .rv.in{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none;transition:none}}
-.note{font-size:13px;text-align:center;padding:10px;background:var(--sand)}
-</style>
+<title>Stone Clipboarder Tool – Free Clipboard Manager for macOS</title>
+<meta name="claude:search" content="Landing page mockup for Stone Clipboarder Tool, a free clipboard history manager for macOS. A sand-coloured first screen holds an interactive demo of the app's Quick Picker that visitors can search and filter. Below are features, keyboard shortcuts, a comparison with Spotlight, privacy and installation steps.">
+<!-- Draft: remove this noindex when the page replaces docs/index.html -->
+<meta name="robots" content="noindex">
+<meta name="description" content="Free, open-source clipboard history for macOS. Find anything you copied by a word, even inside a screenshot, and paste it with one shortcut. Everything stays on your Mac.">
+<link rel="canonical" href="https://foxfollow.github.io/Stone-Clipboarder-Tool/">
+<link rel="alternate" hreflang="en" href="https://foxfollow.github.io/Stone-Clipboarder-Tool/">
+<link rel="alternate" hreflang="uk" href="https://foxfollow.github.io/Stone-Clipboarder-Tool/index-ua.html">
+<link rel="alternate" hreflang="x-default" href="https://foxfollow.github.io/Stone-Clipboarder-Tool/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stone Clipboarder Tool">
+<meta property="og:title" content="Everything you copy, one shortcut away">
+<meta property="og:description" content="Free, open-source clipboard history for macOS. Everything stays on your Mac.">
+<meta property="og:url" content="https://foxfollow.github.io/Stone-Clipboarder-Tool/">
+<meta property="og:image" content="https://foxfollow.github.io/Stone-Clipboarder-Tool/resources/index/og-landing.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Stone Clipboarder's Quick Picker next to the app icon">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="uk_UA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#e9d8c0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2c261f" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="48x48" href="../resources/index/favicon-48x48.png" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/png" sizes="48x48" href="../resources/index/favicon-dark-48x48.png" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="landing.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Stone Clipboarder Tool","operatingSystem":"macOS 15.0 or later","applicationCategory":"UtilitiesApplication","url":"https://foxfollow.github.io/Stone-Clipboarder-Tool/","downloadUrl":"https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest","license":"https://github.com/foxfollow/Stone-Clipboarder-Tool/blob/main/LICENSE.md","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
 </head>
 <body>
-<div class="note">Mockup of a landing redesign. Texts are drafts; screenshots are the real app.</div>
-<nav><div class="w">
-  <a class="logo" href="#top"><img src="img/icon.png" alt="">Stone Clipboarder</a>
-  <div class="links"><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#install">Install</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool">GitHub</a></div>
-  <a class="btn p" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest">Download</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20z"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="m4 7 8 6 8-6"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><path d="M7 3.500 9.500 8 7.500 10a13 13 0 0 0 6.500 6.500l2-2 4.500 2.500c0 2.500-2 4-4 3.500C10 19 5 14 3.500 7.500 3 5.500 4.500 3.500 7 3.500z"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14"/></symbol>
+<symbol id="json" viewBox="0 0 24 24"><path d="M9 4c-3 0-3 1.500-3 4s-.5 4-2.500 4C5.500 12 6 13.500 6 16s0 4 3 4M15 4c3 0 3 1.500 3 4s.5 4 2.500 4c-2 0-2.500 1.500-2.500 4s0 4-3 4"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9S9 6 12 3z"/></symbol>
+<symbol id="scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 9.500h8M8 12h8M8 14.500h5"/></symbol>
+<symbol id="qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 19v1"/></symbol>
+<symbol id="face" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="10.500" r="2.700"/><path d="M7 19c.5-3 2.500-4 5-4s4.500 1 5 4"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16M4 4l8 8M12 12l8 8"/></symbol>
+</defs></svg>
+<a class="skip" href="#features">Skip to content</a>
+
+<div class="top">
+<nav aria-label="Main"><div class="w">
+  <a class="logo" href="./index.html"><img src="img/icon.png" width="32" height="32" alt=""><span>Stone Clipboarder</span></a>
+  <div class="links"><a href="#features">Features</a><a href="#shortcuts">Shortcuts</a><a href="#privacy">Privacy</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool">GitHub</a><a href="index-ua.html" hreflang="uk" lang="uk">Українська</a></div>
+  <details><summary>Menu</summary><div><a href="#features">Features</a><a href="#shortcuts">Shortcuts</a><a href="#privacy">Privacy</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool">GitHub</a><a href="index-ua.html" hreflang="uk" lang="uk">Українська</a></div></details>
+  <a class="btn p" href="#install">Install</a>
 </div></nav>
 
-<header class="hero" id="top">
-  <div class="w">
-    <img class="app" src="img/icon.png" alt="Stone Clipboarder app icon">
-    <h1>Everything you copy,<br>one keystroke away.</h1>
-    <p class="lead mute">A clipboard history for your Mac that remembers text, images, files and links, finds them in a second, and keeps all of it on your Mac.</p>
-    <div class="cta">
-      <a class="btn p" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest">Download for macOS</a>
-      <a class="btn s" href="#install">Install with Homebrew</a>
-    </div>
-    <small class="mute">Free and open source · macOS 15 or later</small>
+<header class="hero w">
+  <div>
+    <img class="icon" src="img/icon.png" width="84" height="84" alt="">
+    <h1>Everything you copy, one shortcut away</h1>
+    <p class="lead">Stone Clipboarder keeps a history of the text, images and files you copy on your Mac. Find any of them by a word and paste it where you were typing.</p>
+    <div class="cta"><a class="btn p" href="#install">Install for free</a><a class="btn s" href="https://github.com/foxfollow/Stone-Clipboarder-Tool">See the code</a></div>
+    <small>Open source, MIT licence. macOS 15 or later.</small>
   </div>
-  <div class="desk">
-    <picture class="main"><source media="(max-width:760px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><source data-dark media="(prefers-color-scheme: dark)" srcset="../resources/index/sct-dark-basicwindow.png"><img class="main-img" data-n="basicwindow" alt="Main window with clipboard history" src="../resources/index/sct-light-basicwindow.png" width="1600" height="1200"></picture>
-    <picture class="qp"><source data-dark media="(prefers-color-scheme: dark)" srcset="../resources/index/sct-dark-quickpicker.png"><img data-n="quickpicker" alt="Quick Picker over the desktop" src="../resources/index/sct-light-quickpicker.png" width="1000" height="920"></picture>
+
+  <div class="demo">
+    <div class="stage">
+      <div class="win mail">
+        <header><i></i><i></i><i></i>New message</header>
+        <dl><div><dt>To:</dt><dd>office@stone.example</dd></div><div><dt>Subject:</dt><dd>What you asked for</dd></div></dl>
+        <div class="body"><p>Hi! Here it is:</p><div class="drop caret"></div></div>
+      </div>
+      <div class="win picker" role="group" aria-label="Quick Picker demo" lang="en">
+        <div class="find"><svg class="ic" aria-hidden="true"><use href="#search"/></svg><input type="text" role="combobox" aria-expanded="true" aria-controls="rows" aria-autocomplete="list" aria-label="Search clipboard" placeholder="Search clipboard… (is:link, app:Safari)" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="chips">
+          <button class="chip" type="button" data-kind="all" aria-pressed="true">All <b>10</b></button>
+          <button class="chip" type="button" data-kind="fav" aria-pressed="false">Favs <b>2</b></button>
+          <button class="chip" type="button" data-kind="text" aria-pressed="false">Text <b>8</b></button>
+          <button class="chip" type="button" data-kind="image" aria-pressed="false">Images <b>1</b></button>
+          <button class="chip" type="button" data-kind="file" aria-pressed="false">Files <b>1</b></button>
+        </div>
+        <div class="chips">
+          <button class="chip" type="button" data-cat="link" aria-pressed="false" style="--c:#0A84FF"><svg class="ic" aria-hidden="true"><use href="#link"/></svg>Link <b>2</b></button>
+          <button class="chip" type="button" data-cat="email" aria-pressed="false" style="--c:#5E5CE6"><svg class="ic" aria-hidden="true"><use href="#mail"/></svg>Email <b>1</b></button>
+          <button class="chip" type="button" data-cat="phone" aria-pressed="false" style="--c:#30D158"><svg class="ic" aria-hidden="true"><use href="#phone"/></svg>Phone <b>1</b></button>
+          <button class="chip" type="button" data-cat="date" aria-pressed="false" style="--c:#FF9F0A"><svg class="ic" aria-hidden="true"><use href="#cal"/></svg>Date <b>3</b></button>
+          <button class="chip" type="button" data-cat="code" aria-pressed="false" style="--c:#BF5AF2"><svg class="ic" aria-hidden="true"><use href="#code"/></svg>Code <b>2</b></button>
+          <button class="chip" type="button" data-cat="json" aria-pressed="false" style="--c:#64D2FF"><svg class="ic" aria-hidden="true"><use href="#json"/></svg>JSON <b>1</b></button>
+          <button class="chip" type="button" data-cat="ocr" aria-pressed="false" style="--c:#30B0C7"><svg class="ic" aria-hidden="true"><use href="#scan"/></svg>Text in Image <b>1</b></button>
+        </div>
+        <ul class="rows" id="rows" role="listbox" aria-label="Clipboard history">
+          <li role="option" id="r0" aria-selected="true" data-kinds="text" data-cats="code" data-app="terminal"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>brew install stone-clipboarder-tool</strong><span class="meta"><span>8 sec · Text · Terminal</span><svg class="ic" style="color:#BF5AF2" aria-hidden="true"><use href="#code"/></svg></span><div class="out" hidden>brew install stone-clipboarder-tool</div></li>
+          <li role="option" id="r1" aria-selected="false" data-kinds="image" data-cats="link ocr" data-app="safari"><div class="th" aria-hidden="true"><div class="slide"><i></i><b>Release notes 1.11.0</b></div></div><strong>[Image - 1470×923]</strong><span class="meta"><span>Release notes 1.11.0 · 1 min · Image · Safari</span><svg class="ic" style="color:#0A84FF" aria-hidden="true"><use href="#link"/></svg><svg class="ic" style="color:#30B0C7" aria-hidden="true"><use href="#scan"/></svg></span><div class="out" hidden><div class="slide"><i></i><b>Release notes 1.11.0</b></div></div></li>
+          <li role="option" id="r2" aria-selected="false" data-kinds="text fav" data-cats="date" data-app="mail"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong class="t">Reply to the bank</strong><span class="meta"><span>4 min · Text · Mail</span><svg class="ic" style="color:#FF9F0A" aria-hidden="true"><use href="#cal"/></svg></span><svg class="ic heart" aria-hidden="true"><use href="#heart"/></svg><div class="out" hidden>Dear team, please find the <b>signed contract</b> attached. I'll be in the office tomorrow.</div></li>
+          <li role="option" id="r3" aria-selected="false" data-kinds="text" data-cats="date" data-app="notes"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>Звіт за квартал — до 19.05.2026</strong><span class="meta"><span>6 min · Text · Notes</span><svg class="ic" style="color:#FF9F0A" aria-hidden="true"><use href="#cal"/></svg></span><div class="out" hidden>Звіт за квартал — до 19.05.2026</div></li>
+          <li role="option" id="r4" aria-selected="false" data-kinds="text" data-cats="link code" data-app="terminal"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>git remote add origin https://github.com/foxfollow/Stone-Clipboarder-Tool.git</strong><span class="meta"><span>10 min · Text · Terminal</span><svg class="ic" style="color:#0A84FF" aria-hidden="true"><use href="#link"/></svg><svg class="ic" style="color:#BF5AF2" aria-hidden="true"><use href="#code"/></svg></span><div class="out" hidden>git remote add origin https://github.com/foxfollow/Stone-Clipboarder-Tool.git</div></li>
+          <li role="option" id="r5" aria-selected="false" data-kinds="text fav" data-cats="date" data-app="notes"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong class="t">Meeting reminder (UA)</strong><span class="meta"><span>40 min · Text · Notes</span><svg class="ic" style="color:#FF9F0A" aria-hidden="true"><use href="#cal"/></svg></span><svg class="ic heart" aria-hidden="true"><use href="#heart"/></svg><div class="out" hidden>Привіт! Нагадую про зустріч завтра о 10:00 у переговорній на третьому поверсі.</div></li>
+          <li role="option" id="r6" aria-selected="false" data-kinds="file" data-cats="" data-app="mail"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#file"/></svg></div><strong>invite.ics</strong><span class="meta"><span>1 hr · File · Mail</span></span><div class="out" hidden>invite.ics</div></li>
+          <li role="option" id="r7" aria-selected="false" data-kinds="text" data-cats="json" data-app="terminal"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>{"version": "1.11.0", "build": 27, "passwords": true}</strong><span class="meta"><span>1 hr · Text · Terminal</span><svg class="ic" style="color:#64D2FF" aria-hidden="true"><use href="#json"/></svg></span><div class="out" hidden>{"version": "1.11.0", "build": 27, "passwords": true}</div></li>
+          <li role="option" id="r8" aria-selected="false" data-kinds="text" data-cats="email" data-app="safari"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>hello@stone.example</strong><span class="meta"><span>2 hr · Text · Safari</span><svg class="ic" style="color:#5E5CE6" aria-hidden="true"><use href="#mail"/></svg></span><div class="out" hidden>hello@stone.example</div></li>
+          <li role="option" id="r9" aria-selected="false" data-kinds="text" data-cats="phone" data-app="notes"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>+380 44 123 45 67</strong><span class="meta"><span>2 hr · Text · Notes</span><svg class="ic" style="color:#30D158" aria-hidden="true"><use href="#phone"/></svg></span><div class="out" hidden>+380 44 123 45 67</div></li>
+          <li class="none" role="presentation" hidden>Nothing found</li>
+        </ul>
+        <footer><span>10 items in this demo</span><span>↩ Paste &nbsp; ESC Clear</span></footer>
+      </div>
+    </div>
+    <div class="how"><ol><li><kbd>⌃⌥Space</kbd> opens it</li><li>Type a word or pick a type</li><li><kbd>↩</kbd> pastes</li></ol><button type="button" hidden data-pause="Pause demo" data-play="Play demo">Pause demo</button></div>
   </div>
 </header>
+</div>
 
-<div class="trust"><div class="w">
-  <div>100% on your Mac<span>No cloud, no telemetry</span></div>
-  <div>Free forever<span>MIT open source</span></div>
-  <div>Native SwiftUI<span>Light, fast, menu bar</span></div>
-  <div>Touch ID vault<span>AES-256, key in Keychain</span></div>
-</div></div>
-
-<section><div class="w">
-  <div class="head rv"><h2>Copy now. Find it later.</h2><p class="mute">You don't change how you work. Stone Clipboarder quietly keeps the history and hands it back when you ask.</p></div>
-  <div class="steps">
-    <div class="step rv"><div class="k"><kbd>⌘C</kbd></div><h3>Copy as usual</h3><p class="mute">Text, images, files and links are saved the moment you copy them.</p></div>
-    <div class="step rv"><div class="k"><kbd>⌃⌥Space</kbd></div><h3>Call the picker</h3><p class="mute">A small panel opens over whatever you are doing. Start typing to search.</p></div>
-    <div class="step rv"><div class="k"><kbd>↩</kbd></div><h3>Paste anywhere</h3><p class="mute">Return pastes into the app you came from. ⌃⌥1…0 paste recent items without looking.</p></div>
+<main>
+<section id="features"><div class="w">
+  <div class="head"><h2>Copy as usual. It remembers.</h2><p>The last 300 items stay by default, and you can raise that to 5,000. Favorites are never cleaned up.</p></div>
+  <div class="grid">
+    <article class="tile a"><div><h3>The whole history in one window</h3><p>Browse, preview and edit what you copied. Give an item a title so you recognise it later.</p></div>
+      <div class="pic"><picture><source data-dark media="(prefers-color-scheme: dark)" srcset="../resources/index/sct-dark-basicwindow.png"><img class="shot" src="../resources/index/sct-light-basicwindow.png" width="1600" height="1200" loading="lazy" decoding="async" alt="Main window: the history on the left, the selected image on the right"></picture></div></article>
+    <article class="tile b"><div><h3>Search the text in pictures</h3><p>New screenshots are read on your Mac, so a word from one finds it.</p></div>
+      <div class="pic ocr" lang="en"><div class="slide"><i></i><b><mark>Release notes 1.11.0</mark></b></div><p class="found"><span><svg class="ic" aria-hidden="true"><use href="#scan"/></svg>Text in Image</span>Release notes 1.11.0</p></div></article>
+    <article class="tile c"><div><h3>It sorts itself</h3><p>Links, dates, code and QR codes get their own filter. Add your own with a regex or a group of apps.</p></div>
+      <div class="pic cats"><div class="chips" lang="en"><span class="chip" style="--c:#0A84FF"><svg class="ic" aria-hidden="true"><use href="#link"/></svg>Link</span><span class="chip" style="--c:#5E5CE6"><svg class="ic" aria-hidden="true"><use href="#mail"/></svg>Email</span><span class="chip" style="--c:#30D158"><svg class="ic" aria-hidden="true"><use href="#phone"/></svg>Phone</span><span class="chip" style="--c:#FF453A"><svg class="ic" aria-hidden="true"><use href="#map"/></svg>Address</span><span class="chip" style="--c:#FF9F0A"><svg class="ic" aria-hidden="true"><use href="#cal"/></svg>Date</span><span class="chip" style="--c:#BF5AF2"><svg class="ic" aria-hidden="true"><use href="#code"/></svg>Code</span><span class="chip" style="--c:#64D2FF"><svg class="ic" aria-hidden="true"><use href="#json"/></svg>JSON</span><span class="chip" style="--c:#AC8E68"><svg class="ic" aria-hidden="true"><use href="#folder"/></svg>Path</span><span class="chip" style="--c:#8E8E93"><svg class="ic" aria-hidden="true"><use href="#globe"/></svg>Languages</span><span class="chip" style="--c:#30B0C7"><svg class="ic" aria-hidden="true"><use href="#scan"/></svg>Text in Image</span><span class="chip" style="--c:#FF375F"><svg class="ic" aria-hidden="true"><use href="#qr"/></svg>QR &amp; Barcode</span><span class="chip" style="--c:#FF9F0A"><svg class="ic" aria-hidden="true"><use href="#face"/></svg>People</span><span class="chip" style="--c:#A2845E"><svg class="ic" aria-hidden="true"><use href="#check"/></svg>Transparent</span></div><p>All 13 built-in categories. Turn off the ones you don't need.</p></div></article>
+    <article class="tile c"><div><h3>A locked place for secrets</h3><p>Move a password or key file out of the history into an encrypted vault. Touch ID opens it, and pasting clears the clipboard after 30 seconds.</p></div>
+      <div class="pic"><picture><source data-dark media="(prefers-color-scheme: dark)" srcset="../resources/index/sct-dark-passwords.png"><img class="shot" src="../resources/index/sct-light-passwords.png" width="1000" height="920" loading="lazy" decoding="async" alt="Passwords tab with five hidden entries"></picture></div></article>
   </div>
 </div></section>
 
-<section id="features" style="padding-top:20px"><div class="w">
-  <div class="head rv"><h2>Small tool, many tricks.</h2><p class="mute">Everything stays one shortcut away, and nothing gets in the way when you don't need it.</p></div>
-  <div class="bento">
-    <div class="tile big rv"><h3>Quick Picker</h3><p class="mute">Press <kbd>⌃⌥Space</kbd>, type two letters, hit Return. It pastes straight into the app you were in.</p>
-      <div class="shot"><img data-n="quickpicker" alt="Quick Picker" src="../resources/index/sct-light-quickpicker.png" width="1000" height="920" loading="lazy" decoding="async"></div></div>
-    <div class="tile side sand rv"><h3>Text from any image</h3><p>On-device OCR reads screenshots and photos, so you can search and paste the words inside them.</p></div>
-    <div class="tile mid rv"><h3>Smart categories</h3><p class="mute">Links, code, colors, emails and your own rules sort themselves. Filter with one click.</p>
-      <div class="shot tall"><img data-n="categories" alt="Categories settings" src="../resources/index/sct-light-categories.png" width="1760" height="1344" loading="lazy" decoding="async"></div></div>
-    <div class="tile mid rv"><h3>A vault for secrets</h3><p class="mute">Move a password or key out of history into an encrypted vault. Touch ID opens it, the clipboard clears after 30 seconds.</p>
-      <div class="shot tall"><img data-n="passwords" alt="Passwords vault" src="../resources/index/sct-light-passwords.png" width="1000" height="920" loading="lazy" decoding="async"></div></div>
-    <div class="tile sm rv"><h3>Keeps formatting</h3><p class="mute">Bold, fonts and links from Pages, Mail or the web paste back as they were. <kbd>⇧Return</kbd> for plain text.</p></div>
-    <div class="tile sm rv"><h3>Pin to screen</h3><p class="mute">Keep a snippet floating above every Space. <kbd>⌃⌥P</kbd> pins the latest.</p></div>
-    <div class="tile sm rv"><h3>Favorites on keys</h3><p class="mute">Your ten go-to snippets on <kbd>⌃⇧1</kbd>…<kbd>0</kbd>.</p></div>
-    <div class="tile sm sand rv"><h3>Type it out</h3><p>For remote desktops and fields that block paste, <kbd>⌘⇧Return</kbd> types text key by key.</p></div>
-  </div>
+<section class="keys" id="shortcuts"><div class="w">
+  <div class="head"><h2>Hands stay on the keyboard</h2><p>Every global shortcut can be changed or turned off in Settings.</p></div>
+  <dl>
+    <div><dt><kbd>⌃⌥1</kbd> … <kbd>0</kbd></dt><dd><b>Paste a recent item</b>The last ten, without opening anything.</dd></div>
+    <div><dt><kbd>⌃⇧1</kbd> … <kbd>0</kbd></dt><dd><b>Paste a favorite</b>An address, a signature, a reply you send daily.</dd></div>
+    <div><dt><kbd>⇧↩</kbd></dt><dd><b>Paste as plain text</b>Otherwise bold, fonts and links are kept.</dd></div>
+    <div><dt><kbd>⌘⇧↩</kbd></dt><dd><b>Type it out</b>For remote desktops and fields that block pasting.</dd></div>
+    <div><dt><kbd>⌃⌥P</kbd></dt><dd><b>Pin the latest item</b>It floats above every Space while you work from it.</dd></div>
+    <div><dt><kbd>⌃⌥M</kbd></dt><dd><b>Save the clipboard now</b>For example, something you just copied on your iPhone.</dd></div>
+  </dl>
 </div></section>
 
-<section class="privacy" id="privacy"><div class="w">
-  <div class="rv">
-    <h2>Your clipboard never<br>leaves your Mac.</h2>
-    <p class="mute" style="margin:18px 0 30px;font-size:19px">What you copy is often private. So the history lives in a local store, and the only thing the app ever asks the internet is whether there's an update.</p>
+<section class="vs" id="spotlight"><div class="w">
+  <div class="head"><h2>macOS 26 has a clipboard history too</h2><p>Spotlight keeps it for up to 7 days, and for the thing you copied this morning that is enough. Stone Clipboarder counts items instead of days.</p></div>
+  <dl class="bars"><dt>Spotlight</dt><dd class="s">Up to 7 days</dd><dt>Stone Clipboarder</dt><dd class="m">Until 300 newer items push it out, or up to 5,000</dd></dl>
+  <ul>
+    <li><b>Favorites that stay</b>Ten of them have their own shortcut.</li>
+    <li><b>An encrypted vault</b>AES-256, with the key in your Keychain.</li>
+    <li><b>Pinned windows</b>Text or an image, always on top.</li>
+    <li><b>macOS 15 is enough</b>No need to upgrade to get a history.</li>
+  </ul>
+</div></section>
+
+<section class="priv" id="privacy"><div class="w">
+  <div><h2>What you copy stays on your Mac</h2>
+    <p class="big">The app goes online for one thing: to check for its own updates. Everything else, text recognition included, works offline.</p>
     <ul>
-      <li><b>No account, no sync, no analytics</b><span class="mute">There is nothing to sign in to.</span></li>
-      <li><b>Skip apps you choose</b><span class="mute">Password managers and banking apps can be excluded from capture.</span></li>
-      <li><b>Open source</b><span class="mute">Read every line on GitHub.</span></li>
-    </ul>
-  </div>
-  <img class="rv" data-n="menubar" data-theme-force="dark" alt="Menu bar menu" src="../resources/index/sct-dark-menubar.png" width="700" height="800" loading="lazy" decoding="async">
+      <li><b>No account, no sync, no analytics</b>There is no server to send anything to.</li>
+      <li><b>Apps it should ignore</b>Exclude your password manager or bank in Settings.</li>
+      <li><b>Pause when you need to</b>Stop capturing for a while from the menu bar.</li>
+    </ul></div>
+  <img src="../resources/index/sct-dark-menubar.png" width="700" height="800" loading="lazy" decoding="async" alt="Menu bar window with recent items and Pause Monitoring">
 </div></section>
 
 <section id="install"><div class="w">
-  <div class="head rv"><h2>How to install</h2><p class="mute">The app isn't signed with an Apple Developer certificate, so macOS asks you to confirm it once. Homebrew skips that step.</p></div>
-  <div class="install">
-    <div class="tile rv"><h3>Homebrew <span class="mute" style="font-weight:500">· recommended</span></h3><p class="mute">Opens without the security prompt and updates with <code>brew upgrade</code>.</p>
-      <pre>brew tap foxfollow/stone
+  <div class="head"><h2>Install it</h2><p>The app isn't signed with a paid Apple Developer certificate, so macOS wants you to confirm the first launch. Homebrew takes care of that.</p></div>
+  <div class="inst">
+    <div class="box"><h3>With Homebrew <span class="tag">recommended</span></h3>
+<pre id="brew">brew tap foxfollow/stone
 brew trust foxfollow/stone
-brew install stone-clipboarder-tool</pre></div>
-    <div class="tile rv"><h3>Download the .zip</h3>
-      <ol class="mute" style="margin:0;padding-left:20px">
-        <li>Unzip it and move the app to Applications.</li>
-        <li>Open it. macOS blocks the first launch.</li>
-        <li>In System Settings → Privacy &amp; Security, click Open Anyway. Only once.</li>
-      </ol>
-      <div class="chips"><a class="btn p" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest">Download .zip</a><a class="btn s" href="../installation.html">Full guide</a></div></div>
+brew install stone-clipboarder-tool</pre>
+      <div class="row"><button class="btn p" type="button" hidden data-copy="brew" data-done="Copied">Copy commands</button></div></div>
+    <div class="box"><h3>With the .zip</h3>
+      <ol><li>Unzip it and move the app to Applications.</li><li>Open it. macOS blocks the first launch.</li><li>In System Settings → Privacy &amp; Security, click <b>Open Anyway</b>. Once is enough.</li></ol>
+      <div class="row"><a class="btn s" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest/download/StoneClipboarderTool.zip">Download .zip</a><a class="btn" href="../installation.html">Guide with pictures</a></div></div>
   </div>
-  <p class="mute rv" style="margin-top:22px">On first run, allow Accessibility when asked: global hotkeys and pasting into other apps need it. Updates then arrive inside the app.</p>
+  <p class="after">To paste straight into other apps, macOS will ask for Accessibility permission. Without it the history and search still work: copy an item back and press ⌘V yourself. Updates install on their own.</p>
 </div></section>
+</main>
 
-<section class="final" style="background:var(--sand)"><div class="w rv">
-  <img src="img/icon.png" alt="">
-  <h2>Stop losing what you copy.</h2>
-  <p>Free, private, and ready the moment you press <kbd>⌃⌥Space</kbd>.</p>
-  <a class="btn p" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest">Download for macOS</a>
-</div></section>
-
-<footer><div class="w">
-  <span class="mute">© 2026 Stone Clipboarder Tool</span>
-  <a href="../installation.html">Installation</a><a href="../version-history.html">Version history</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool">GitHub</a><a href="../index-ua.html">Українська</a>
+<footer class="end"><div class="w">
+  <span>© 2025–2026 Heorhii Savoiskyi</span>
+  <a href="../version-history.html">Version history</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool/issues">Report a problem</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool/blob/main/LICENSE.md">Licence</a><a href="mailto:d3f0ld@pm.me">d3f0ld@pm.me</a>
 </div></footer>
-
-<script>
-{
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
-document.querySelectorAll('.rv').forEach(el=>io.observe(el));
-try{
-const root=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');
-const dark=()=>{const t=root.dataset.theme;return t?t==='dark':mq.matches};
-const setImgs=()=>{
-  const t=root.dataset.theme;
-  document.querySelectorAll('source[data-dark]').forEach(s=>{s.media=t?(t==='dark'?'all':'not all'):'(prefers-color-scheme: dark)'});
-  document.querySelectorAll('img[data-n]:not(picture img)').forEach(i=>{const u=`../resources/index/sct-${i.dataset.themeForce||(dark()?'dark':'light')}-${i.dataset.n}.png`;if(i.getAttribute('src')!==u)i.src=u});
-};
-setImgs();
-if(mq.addEventListener)mq.addEventListener('change',setImgs);else if(mq.addListener)mq.addListener(setImgs);
-const mo=new MutationObserver(setImgs);mo.observe(root,{attributes:true,attributeFilter:['data-theme']});
-}catch(e){}
-}
-</script>
+<script src="landing.js"></script>
 </body>
 </html>

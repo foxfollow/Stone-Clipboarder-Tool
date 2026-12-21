@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stone Clipboarder Tool – Безкоштовний менеджер буфера обміну для macOS</title>
+<meta name="claude:search" content="Landing page mockup for Stone Clipboarder Tool, a free clipboard history manager for macOS. A sand-coloured first screen holds an interactive demo of the app's Quick Picker that visitors can search and filter. Below are features, keyboard shortcuts, a comparison with Spotlight, privacy and installation steps.">
+<!-- Draft: remove this noindex when the page replaces docs/index-ua.html -->
+<meta name="robots" content="noindex">
+<meta name="description" content="Безкоштовна історія буфера обміну для macOS з відкритим кодом. Знаходьте скопійоване за словом, навіть на скріншоті, і вставляйте одним скороченням. Усе лишається на вашому Mac.">
+<link rel="canonical" href="https://foxfollow.github.io/Stone-Clipboarder-Tool/index-ua.html">
+<link rel="alternate" hreflang="en" href="https://foxfollow.github.io/Stone-Clipboarder-Tool/">
+<link rel="alternate" hreflang="uk" href="https://foxfollow.github.io/Stone-Clipboarder-Tool/index-ua.html">
+<link rel="alternate" hreflang="x-default" href="https://foxfollow.github.io/Stone-Clipboarder-Tool/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stone Clipboarder Tool">
+<meta property="og:title" content="Усе, що ви копіюєте, завжди під рукою">
+<meta property="og:description" content="Безкоштовна історія буфера обміну для macOS з відкритим кодом. Усе лишається на вашому Mac.">
+<meta property="og:url" content="https://foxfollow.github.io/Stone-Clipboarder-Tool/index-ua.html">
+<meta property="og:image" content="https://foxfollow.github.io/Stone-Clipboarder-Tool/resources/index/og-landing.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Quick Picker застосунку Stone Clipboarder поруч з іконкою">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#e9d8c0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2c261f" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="48x48" href="../resources/index/favicon-48x48.png" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/png" sizes="48x48" href="../resources/index/favicon-dark-48x48.png" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="landing.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Stone Clipboarder Tool","operatingSystem":"macOS 15.0 or later","applicationCategory":"UtilitiesApplication","url":"https://foxfollow.github.io/Stone-Clipboarder-Tool/","downloadUrl":"https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest","license":"https://github.com/foxfollow/Stone-Clipboarder-Tool/blob/main/LICENSE.md","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20z"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="m4 7 8 6 8-6"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><path d="M7 3.500 9.500 8 7.500 10a13 13 0 0 0 6.500 6.500l2-2 4.500 2.500c0 2.500-2 4-4 3.500C10 19 5 14 3.500 7.500 3 5.500 4.500 3.500 7 3.500z"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14"/></symbol>
+<symbol id="json" viewBox="0 0 24 24"><path d="M9 4c-3 0-3 1.500-3 4s-.5 4-2.500 4C5.500 12 6 13.500 6 16s0 4 3 4M15 4c3 0 3 1.500 3 4s.5 4 2.500 4c-2 0-2.500 1.500-2.500 4s0 4-3 4"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9S9 6 12 3z"/></symbol>
+<symbol id="scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 9.500h8M8 12h8M8 14.500h5"/></symbol>
+<symbol id="qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 19v1"/></symbol>
+<symbol id="face" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="10.500" r="2.700"/><path d="M7 19c.5-3 2.500-4 5-4s4.500 1 5 4"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16M4 4l8 8M12 12l8 8"/></symbol>
+</defs></svg>
+<a class="skip" href="#features">До змісту</a>
+
+<div class="top">
+<nav aria-label="Головна"><div class="w">
+  <a class="logo" href="./index-ua.html"><img src="img/icon.png" width="32" height="32" alt=""><span>Stone Clipboarder</span></a>
+  <div class="links"><a href="#features">Функції</a><a href="#shortcuts">Скорочення</a><a href="#privacy">Приватність</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool">GitHub</a><a href="index.html" hreflang="en" lang="en">English</a></div>
+  <details><summary>Меню</summary><div><a href="#features">Функції</a><a href="#shortcuts">Скорочення</a><a href="#privacy">Приватність</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool">GitHub</a><a href="index.html" hreflang="en" lang="en">English</a></div></details>
+  <a class="btn p" href="#install">Встановити</a>
+</div></nav>
+
+<header class="hero w">
+  <div>
+    <img class="icon" src="img/icon.png" width="84" height="84" alt="">
+    <h1>Усе, що ви копіюєте, завжди під рукою</h1>
+    <p class="lead">Stone Clipboarder зберігає історію тексту, зображень і файлів, які ви копіюєте на Mac. Знайдіть потрібне за словом і вставте туди, де щойно писали.</p>
+    <div class="cta"><a class="btn p" href="#install">Встановити безкоштовно</a><a class="btn s" href="https://github.com/foxfollow/Stone-Clipboarder-Tool">Подивитися код</a></div>
+    <small>Відкритий код, ліцензія MIT. macOS 15 або новіша.</small>
+  </div>
+
+  <div class="demo">
+    <div class="stage">
+      <div class="win mail">
+        <header><i></i><i></i><i></i>Новий лист</header>
+        <dl><div><dt>Кому:</dt><dd>office@stone.example</dd></div><div><dt>Тема:</dt><dd>Те, що ви просили</dd></div></dl>
+        <div class="body"><p>Вітаю! Ось воно:</p><div class="drop caret"></div></div>
+      </div>
+      <div class="win picker" role="group" aria-label="Демо Quick Picker" lang="en">
+        <div class="find"><svg class="ic" aria-hidden="true"><use href="#search"/></svg><input type="text" role="combobox" aria-expanded="true" aria-controls="rows" aria-autocomplete="list" aria-label="Search clipboard" placeholder="Search clipboard… (is:link, app:Safari)" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="chips">
+          <button class="chip" type="button" data-kind="all" aria-pressed="true">All <b>10</b></button>
+          <button class="chip" type="button" data-kind="fav" aria-pressed="false">Favs <b>2</b></button>
+          <button class="chip" type="button" data-kind="text" aria-pressed="false">Text <b>8</b></button>
+          <button class="chip" type="button" data-kind="image" aria-pressed="false">Images <b>1</b></button>
+          <button class="chip" type="button" data-kind="file" aria-pressed="false">Files <b>1</b></button>
+        </div>
+        <div class="chips">
+          <button class="chip" type="button" data-cat="link" aria-pressed="false" style="--c:#0A84FF"><svg class="ic" aria-hidden="true"><use href="#link"/></svg>Link <b>2</b></button>
+          <button class="chip" type="button" data-cat="email" aria-pressed="false" style="--c:#5E5CE6"><svg class="ic" aria-hidden="true"><use href="#mail"/></svg>Email <b>1</b></button>
+          <button class="chip" type="button" data-cat="phone" aria-pressed="false" style="--c:#30D158"><svg class="ic" aria-hidden="true"><use href="#phone"/></svg>Phone <b>1</b></button>
+          <button class="chip" type="button" data-cat="date" aria-pressed="false" style="--c:#FF9F0A"><svg class="ic" aria-hidden="true"><use href="#cal"/></svg>Date <b>3</b></button>
+          <button class="chip" type="button" data-cat="code" aria-pressed="false" style="--c:#BF5AF2"><svg class="ic" aria-hidden="true"><use href="#code"/></svg>Code <b>2</b></button>
+          <button class="chip" type="button" data-cat="json" aria-pressed="false" style="--c:#64D2FF"><svg class="ic" aria-hidden="true"><use href="#json"/></svg>JSON <b>1</b></button>
+          <button class="chip" type="button" data-cat="ocr" aria-pressed="false" style="--c:#30B0C7"><svg class="ic" aria-hidden="true"><use href="#scan"/></svg>Text in Image <b>1</b></button>
+        </div>
+        <ul class="rows" id="rows" role="listbox" aria-label="Clipboard history">
+          <li role="option" id="r0" aria-selected="true" data-kinds="text" data-cats="code" data-app="terminal"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>brew install stone-clipboarder-tool</strong><span class="meta"><span>8 sec · Text · Terminal</span><svg class="ic" style="color:#BF5AF2" aria-hidden="true"><use href="#code"/></svg></span><div class="out" hidden>brew install stone-clipboarder-tool</div></li>
+          <li role="option" id="r1" aria-selected="false" data-kinds="image" data-cats="link ocr" data-app="safari"><div class="th" aria-hidden="true"><div class="slide"><i></i><b>Release notes 1.11.0</b></div></div><strong>[Image - 1470×923]</strong><span class="meta"><span>Release notes 1.11.0 · 1 min · Image · Safari</span><svg class="ic" style="color:#0A84FF" aria-hidden="true"><use href="#link"/></svg><svg class="ic" style="color:#30B0C7" aria-hidden="true"><use href="#scan"/></svg></span><div class="out" hidden><div class="slide"><i></i><b>Release notes 1.11.0</b></div></div></li>
+          <li role="option" id="r2" aria-selected="false" data-kinds="text fav" data-cats="date" data-app="mail"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong class="t">Reply to the bank</strong><span class="meta"><span>4 min · Text · Mail</span><svg class="ic" style="color:#FF9F0A" aria-hidden="true"><use href="#cal"/></svg></span><svg class="ic heart" aria-hidden="true"><use href="#heart"/></svg><div class="out" hidden>Dear team, please find the <b>signed contract</b> attached. I'll be in the office tomorrow.</div></li>
+          <li role="option" id="r3" aria-selected="false" data-kinds="text" data-cats="date" data-app="notes"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>Звіт за квартал — до 19.05.2026</strong><span class="meta"><span>6 min · Text · Notes</span><svg class="ic" style="color:#FF9F0A" aria-hidden="true"><use href="#cal"/></svg></span><div class="out" hidden>Звіт за квартал — до 19.05.2026</div></li>
+          <li role="option" id="r4" aria-selected="false" data-kinds="text" data-cats="link code" data-app="terminal"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>git remote add origin https://github.com/foxfollow/Stone-Clipboarder-Tool.git</strong><span class="meta"><span>10 min · Text · Terminal</span><svg class="ic" style="color:#0A84FF" aria-hidden="true"><use href="#link"/></svg><svg class="ic" style="color:#BF5AF2" aria-hidden="true"><use href="#code"/></svg></span><div class="out" hidden>git remote add origin https://github.com/foxfollow/Stone-Clipboarder-Tool.git</div></li>
+          <li role="option" id="r5" aria-selected="false" data-kinds="text fav" data-cats="date" data-app="notes"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong class="t">Meeting reminder (UA)</strong><span class="meta"><span>40 min · Text · Notes</span><svg class="ic" style="color:#FF9F0A" aria-hidden="true"><use href="#cal"/></svg></span><svg class="ic heart" aria-hidden="true"><use href="#heart"/></svg><div class="out" hidden>Привіт! Нагадую про зустріч завтра о 10:00 у переговорній на третьому поверсі.</div></li>
+          <li role="option" id="r6" aria-selected="false" data-kinds="file" data-cats="" data-app="mail"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#file"/></svg></div><strong>invite.ics</strong><span class="meta"><span>1 hr · File · Mail</span></span><div class="out" hidden>invite.ics</div></li>
+          <li role="option" id="r7" aria-selected="false" data-kinds="text" data-cats="json" data-app="terminal"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>{"version": "1.11.0", "build": 27, "passwords": true}</strong><span class="meta"><span>1 hr · Text · Terminal</span><svg class="ic" style="color:#64D2FF" aria-hidden="true"><use href="#json"/></svg></span><div class="out" hidden>{"version": "1.11.0", "build": 27, "passwords": true}</div></li>
+          <li role="option" id="r8" aria-selected="false" data-kinds="text" data-cats="email" data-app="safari"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>hello@stone.example</strong><span class="meta"><span>2 hr · Text · Safari</span><svg class="ic" style="color:#5E5CE6" aria-hidden="true"><use href="#mail"/></svg></span><div class="out" hidden>hello@stone.example</div></li>
+          <li role="option" id="r9" aria-selected="false" data-kinds="text" data-cats="phone" data-app="notes"><div class="th" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#doc"/></svg></div><strong>+380 44 123 45 67</strong><span class="meta"><span>2 hr · Text · Notes</span><svg class="ic" style="color:#30D158" aria-hidden="true"><use href="#phone"/></svg></span><div class="out" hidden>+380 44 123 45 67</div></li>
+          <li class="none" role="presentation" hidden>Nothing found</li>
+        </ul>
+        <footer><span>10 items in this demo</span><span>↩ Paste &nbsp; ESC Clear</span></footer>
+      </div>
+    </div>
+    <div class="how"><ol><li><kbd>⌃⌥Space</kbd> відкриває</li><li>Введіть слово або виберіть тип</li><li><kbd>↩</kbd> вставляє</li></ol><button type="button" hidden data-pause="Зупинити демо" data-play="Запустити демо">Зупинити демо</button></div>
+  </div>
+</header>
+</div>
+
+<main>
+<section id="features"><div class="w">
+  <div class="head"><h2>Копіюйте, як завжди. Історія збережеться.</h2><p>За замовчуванням зберігаються останні 300 записів, а ліміт можна підняти до 5000. Обране не видаляється ніколи.</p></div>
+  <div class="grid">
+    <article class="tile a"><div><h3>Уся історія в одному вікні</h3><p>Переглядайте й редагуйте скопійоване. Дайте запису назву, щоб упізнати його згодом.</p></div>
+      <div class="pic"><picture><source data-dark media="(prefers-color-scheme: dark)" srcset="../resources/index/sct-dark-basicwindow.png"><img class="shot" src="../resources/index/sct-light-basicwindow.png" width="1600" height="1200" loading="lazy" decoding="async" alt="Головне вікно: зліва історія, справа вибране зображення"></picture></div></article>
+    <article class="tile b"><div><h3>Пошук за текстом на картинках</h3><p>Нові скріншоти розпізнаються на вашому Mac, тож картинку можна знайти за словом.</p></div>
+      <div class="pic ocr" lang="en"><div class="slide"><i></i><b><mark>Release notes 1.11.0</mark></b></div><p class="found"><span><svg class="ic" aria-hidden="true"><use href="#scan"/></svg>Text in Image</span>Release notes 1.11.0</p></div></article>
+    <article class="tile c"><div><h3>Історія сортується сама</h3><p>Посилання, дати, код і QR-коди отримують власний фільтр. Додайте свій через regex або групу застосунків.</p></div>
+      <div class="pic cats"><div class="chips" lang="en"><span class="chip" style="--c:#0A84FF"><svg class="ic" aria-hidden="true"><use href="#link"/></svg>Link</span><span class="chip" style="--c:#5E5CE6"><svg class="ic" aria-hidden="true"><use href="#mail"/></svg>Email</span><span class="chip" style="--c:#30D158"><svg class="ic" aria-hidden="true"><use href="#phone"/></svg>Phone</span><span class="chip" style="--c:#FF453A"><svg class="ic" aria-hidden="true"><use href="#map"/></svg>Address</span><span class="chip" style="--c:#FF9F0A"><svg class="ic" aria-hidden="true"><use href="#cal"/></svg>Date</span><span class="chip" style="--c:#BF5AF2"><svg class="ic" aria-hidden="true"><use href="#code"/></svg>Code</span><span class="chip" style="--c:#64D2FF"><svg class="ic" aria-hidden="true"><use href="#json"/></svg>JSON</span><span class="chip" style="--c:#AC8E68"><svg class="ic" aria-hidden="true"><use href="#folder"/></svg>Path</span><span class="chip" style="--c:#8E8E93"><svg class="ic" aria-hidden="true"><use href="#globe"/></svg>Languages</span><span class="chip" style="--c:#30B0C7"><svg class="ic" aria-hidden="true"><use href="#scan"/></svg>Text in Image</span><span class="chip" style="--c:#FF375F"><svg class="ic" aria-hidden="true"><use href="#qr"/></svg>QR &amp; Barcode</span><span class="chip" style="--c:#FF9F0A"><svg class="ic" aria-hidden="true"><use href="#face"/></svg>People</span><span class="chip" style="--c:#A2845E"><svg class="ic" aria-hidden="true"><use href="#check"/></svg>Transparent</span></div><p>Усі 13 вбудованих категорій. Зайві можна вимкнути.</p></div></article>
+    <article class="tile c"><div><h3>Замкнене місце для секретів</h3><p>Перенесіть пароль чи файл ключа з історії в зашифроване сховище. Відкриває його Touch ID, а після вставки буфер очищується за 30 секунд.</p></div>
+      <div class="pic"><picture><source data-dark media="(prefers-color-scheme: dark)" srcset="../resources/index/sct-dark-passwords.png"><img class="shot" src="../resources/index/sct-light-passwords.png" width="1000" height="920" loading="lazy" decoding="async" alt="Вкладка Passwords з п’ятьма прихованими записами"></picture></div></article>
+  </div>
+</div></section>
+
+<section class="keys" id="shortcuts"><div class="w">
+  <div class="head"><h2>Руки лишаються на клавіатурі</h2><p>Кожне глобальне скорочення можна змінити або вимкнути в налаштуваннях.</p></div>
+  <dl>
+    <div><dt><kbd>⌃⌥1</kbd> … <kbd>0</kbd></dt><dd><b>Вставити нещодавнє</b>Останні десять записів, нічого не відкриваючи.</dd></div>
+    <div><dt><kbd>⌃⇧1</kbd> … <kbd>0</kbd></dt><dd><b>Вставити обране</b>Адреса, підпис, відповідь, яку надсилаєте щодня.</dd></div>
+    <div><dt><kbd>⇧↩</kbd></dt><dd><b>Вставити простим текстом</b>Інакше жирний шрифт, шрифти й посилання зберігаються.</dd></div>
+    <div><dt><kbd>⌘⇧↩</kbd></dt><dd><b>Надрукувати посимвольно</b>Для віддалених робочих столів і полів, де вставка заборонена.</dd></div>
+    <div><dt><kbd>⌃⌥P</kbd></dt><dd><b>Закріпити останній запис</b>Він висить поверх усіх Spaces, поки ви з ним працюєте.</dd></div>
+    <div><dt><kbd>⌃⌥M</kbd></dt><dd><b>Зберегти буфер зараз</b>Наприклад, щойно скопійоване на iPhone.</dd></div>
+  </dl>
+</div></section>
+
+<section class="vs" id="spotlight"><div class="w">
+  <div class="head"><h2>У macOS 26 теж є історія буфера</h2><p>Spotlight тримає її до 7 днів, і для скопійованого зранку цього досить. Stone Clipboarder рахує записи, а не дні.</p></div>
+  <dl class="bars"><dt>Spotlight</dt><dd class="s">До 7 днів</dd><dt>Stone Clipboarder</dt><dd class="m">Доки не витіснять 300 новіших записів, або до 5000</dd></dl>
+  <ul>
+    <li><b>Обране, що не зникає</b>Десять записів мають власне скорочення.</li>
+    <li><b>Зашифроване сховище</b>AES-256, ключ у вашій Keychain.</li>
+    <li><b>Закріплені вікна</b>Текст або зображення завжди зверху.</li>
+    <li><b>Досить macOS 15</b>Не треба оновлюватися заради історії.</li>
+  </ul>
+</div></section>
+
+<section class="priv" id="privacy"><div class="w">
+  <div><h2>Скопійоване лишається на вашому Mac</h2>
+    <p class="big">Застосунок виходить у мережу лише по власні оновлення. Усе інше, зокрема розпізнавання тексту, працює офлайн.</p>
+    <ul>
+      <li><b>Без акаунта, синхронізації та аналітики</b>Немає сервера, куди щось надсилати.</li>
+      <li><b>Застосунки, які треба ігнорувати</b>Виключіть менеджер паролів або банк у налаштуваннях.</li>
+      <li><b>Пауза, коли потрібно</b>Зупиніть запис на певний час просто з рядка меню.</li>
+    </ul></div>
+  <img src="../resources/index/sct-dark-menubar.png" width="700" height="800" loading="lazy" decoding="async" alt="Вікно в рядку меню з останніми записами та Pause Monitoring">
+</div></section>
+
+<section id="install"><div class="w">
+  <div class="head"><h2>Встановлення</h2><p>Застосунок не підписаний платним сертифікатом Apple Developer, тому macOS просить підтвердити перший запуск. Homebrew робить це за вас.</p></div>
+  <div class="inst">
+    <div class="box"><h3>Через Homebrew <span class="tag">рекомендовано</span></h3>
+<pre id="brew">brew tap foxfollow/stone
+brew trust foxfollow/stone
+brew install stone-clipboarder-tool</pre>
+      <div class="row"><button class="btn p" type="button" hidden data-copy="brew" data-done="Скопійовано">Скопіювати команди</button></div></div>
+    <div class="box"><h3>З архіву .zip</h3>
+      <ol><li>Розпакуйте й перенесіть застосунок у «Програми».</li><li>Відкрийте його. macOS заблокує перший запуск.</li><li>У System Settings → Privacy &amp; Security натисніть <b>Open Anyway</b>. Це потрібно лише раз.</li></ol>
+      <div class="row"><a class="btn s" href="https://github.com/foxfollow/Stone-Clipboarder-Tool/releases/latest/download/StoneClipboarderTool.zip">Завантажити .zip</a><a class="btn" href="../installation.html">Інструкція з картинками</a></div></div>
+  </div>
+  <p class="after">Щоб вставляти просто в інші застосунки, macOS попросить дозвіл Accessibility. Без нього історія й пошук теж працюють: скопіюйте запис назад і натисніть ⌘V самі. Оновлення встановлюються самі.</p>
+</div></section>
+</main>
+
+<footer class="end"><div class="w">
+  <span>© 2025–2026 Heorhii Savoiskyi</span>
+  <a href="../version-history.html">Історія версій</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool/issues">Повідомити про проблему</a><a href="https://github.com/foxfollow/Stone-Clipboarder-Tool/blob/main/LICENSE.md">Ліцензія</a><a href="mailto:d3f0ld@pm.me">d3f0ld@pm.me</a>
+</div></footer>
+<script src="landing.js"></script>
+</body>
+</html>
