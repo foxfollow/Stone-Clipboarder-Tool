@@ -195,7 +195,7 @@ final class TypePaster {
 
     private var currentToken: CancelToken?
     private(set) var isTyping = false
-    private var escHotkey: TransientHotkey?
+    private var escHotkeys: [TransientHotkey] = []
     nonisolated(unsafe) private var escLocalMonitor: Any?
 
     /// Type `text`, waiting `charDelayMs` (floored to 1 ms) between characters.
@@ -332,13 +332,20 @@ final class TypePaster {
         removeEscMonitors()
     }
 
+    /// A Carbon hotkey matches its modifiers exactly, and Escape has to work
+    /// while the type-out itself holds ⇧ / ⌥ (`modifierKeys`), or the user
+    /// still holds ⌘⇧ from ⌘⇧⏎. Not ⌘⌥: that is Force Quit.
+    nonisolated static let escapeModifiers = [0, shiftKey, optionKey, shiftKey | optionKey, cmdKey | shiftKey]
+
     private func installEscMonitors() {
         removeEscMonitors()
         // Escape while another app is frontmost, the usual case during
         // type-out: a Carbon hotkey, which needs no permission to watch the
         // keyboard and keeps the Escape from that app.
-        escHotkey = TransientHotkey(keyCode: kVK_Escape) { [weak self] in
-            self?.cancel()
+        escHotkeys = Self.escapeModifiers.compactMap { modifiers in
+            TransientHotkey(keyCode: kVK_Escape, carbonModifiers: modifiers) { [weak self] in
+                self?.cancel()
+            }
         }
         // Local monitor: covers the case where our app happens to be frontmost;
         // here we consume the Escape so it doesn't leak into our own UI.
@@ -350,7 +357,7 @@ final class TypePaster {
     }
 
     private func removeEscMonitors() {
-        escHotkey = nil
+        escHotkeys = []
         if let m = escLocalMonitor { NSEvent.removeMonitor(m); escLocalMonitor = nil }
     }
 
