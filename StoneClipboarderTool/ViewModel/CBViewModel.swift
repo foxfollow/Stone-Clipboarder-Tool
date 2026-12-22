@@ -721,6 +721,20 @@ class CBViewModel: ObservableObject {
         }
     }
 
+    /// How many history items are newer than `item`: its row in the
+    /// unfiltered history (items of the very same moment may swap places).
+    func historyPosition(of item: CBItem) -> Int? {
+        guard let modelContext = _modelContext else { return nil }
+        let timestamp = item.timestamp
+        do {
+            return try modelContext.fetchCount(
+                FetchDescriptor<CBItem>(predicate: #Predicate { $0.timestamp > timestamp }))
+        } catch {
+            ErrorLogger.shared.log("Failed to find an item's place in the history", category: "SwiftData", error: error)
+            return nil
+        }
+    }
+
     /// Every item of the given types, newest first. Filtered in memory:
     /// SwiftData predicates can't reliably test the enum-typed `itemType`.
     func items(ofTypes types: Set<CBItemType>) -> [CBItem] {

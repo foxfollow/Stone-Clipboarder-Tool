@@ -141,6 +141,19 @@ final class CBViewModelQueryTests: XCTestCase {
 
     // MARK: - Helpers
 
+    func testHistoryPositionIsTheRowInTheWholeHistory() throws {
+        let items = (0..<120).map { i in
+            CBItem(timestamp: base.addingTimeInterval(Double(i)), content: "item \(i)", itemType: .text)
+        }
+        items.forEach(insert)
+        try context.save()
+
+        XCTAssertEqual(viewModel.historyPosition(of: items[119]), 0, "the newest")
+        let old = items[10]
+        let position = try XCTUnwrap(viewModel.historyPosition(of: old))
+        XCTAssertEqual(viewModel.historyPage(offset: position, limit: 1).first?.persistentModelID, old.persistentModelID)
+    }
+
     private func insert(_ item: CBItem) {
         context.insert(item)
     }

@@ -18,6 +18,8 @@ struct QPVaultRow: View {
     var pasteNumber: Int?
     /// Its folders, shown as small tags (the open one left out).
     var folders: [VaultFolder] = []
+    /// Shows the row in the whole list; set only while searching.
+    var onShowInList: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -57,6 +59,9 @@ struct QPVaultRow: View {
 
             if isSelected {
                 HStack(spacing: 4) {
+                    if let onShowInList {
+                        QPShowInListButton(action: onShowInList)
+                    }
                     if showsEye {
                         rowKeyBadge("⌥E", help: "Rename, file into a folder, reorder or delete")
                     }

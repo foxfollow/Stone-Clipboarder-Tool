@@ -171,6 +171,14 @@ all pins, ⌃⌥M save the clipboard to the history.
       from the picker and back at once: the keyboard works, in the picker
       or in the app in front.
 - [ ] ⌥Space toggles favorite, ⌥P pins the selection.
+- [ ] Search for something old, select a match, ⌥S (also on a Ukrainian
+      layout; or the list button on the row, or "Show in List" in its
+      context menu): the search and the category chips are gone, the same
+      row is selected in the middle of the list with its neighbors around
+      it, ↑/↓ and typing go on from there. Same tab as before. On
+      Passwords the entry shows in the open folder, or its own; a password
+      found on another tab opens on the Passwords tab. Without a search or
+      chip ⌥S does nothing special.
 - [ ] ⌥E (also on a Ukrainian layout, and from the row's context menu)
       opens the editor over the list: type a title with spaces and arrows
       (the list and preview don't react), ⏎ saves, Esc discards. The title

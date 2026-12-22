@@ -29,6 +29,8 @@ struct QPItemRow: View {
     var showFormatting: Bool = false
     /// ⌃1…⌃9 pastes this row; set only while ⌃ is held.
     var pasteNumber: Int?
+    /// Shows the row in the whole list; set only while the list is filtered.
+    var onShowInList: (() -> Void)?
 
     private var imageTextSnippet: String? {
         guard showImageText, item.itemType != .text else { return nil }
@@ -153,6 +155,9 @@ struct QPItemRow: View {
             // items only, when enabled in settings), then ⏎ Paste.
             if isSelected {
                 HStack(spacing: 4) {
+                    if let onShowInList {
+                        QPShowInListButton(action: onShowInList)
+                    }
                     if showOCRHint && isImageLike {
                         Text("OCR:")
                             .font(.system(size: 11, weight: .semibold))

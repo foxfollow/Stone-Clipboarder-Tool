@@ -154,6 +154,23 @@ struct QuickPickerView: View {
 
     private enum HeldHint { case command, control }
 
+    /// The row ⌥S shows in the whole list, until that list is loaded.
+    @State private var pendingReveal: PendingReveal?
+    /// Goes up when the lists have to scroll to the selected row.
+    @State private var revealCount = 0
+
+    private struct PendingReveal {
+        enum Target {
+            /// `position`: its row in the whole history.
+            case item(PersistentIdentifier, position: Int?)
+            case password(UUID)
+        }
+        let target: Target
+        /// Search text, chips and tab each reset the cursor when they
+        /// change; the row is selected after every one of them.
+        var changesLeft: Int
+    }
+
     let onClose: () -> Void
     let onPreviewToggle: (CBItem) -> Void
     let onPreviewUpdate: (CBItem) -> Void
@@ -463,6 +480,7 @@ struct QuickPickerView: View {
                     vaultIndex = 0
                     revealedVaultID = nil
                     searchTask?.cancel()
+                    revealPendingRow()
                     return
                 }
 
@@ -607,7 +625,12 @@ struct QuickPickerView: View {
                     },
                     onClearFolders: { entry in
                         refilingVaultEntry { vaultManager.setFolders(entry.id, to: []) }
-                    }
+                    },
+                    onShowInList: canShowInList ? { index in
+                        vaultIndex = index
+                        showInList()
+                    } : nil,
+                    revealCount: revealCount
                 )
             } else {
             if !vaultSearchHits.isEmpty {
@@ -651,7 +674,13 @@ struct QuickPickerView: View {
                 showFormatting: settingsManager?.keepTextFormatting ?? true,
                 pasteNumber: { [activeTab, heldHint] index, count in
                     heldHint == .control ? activeTab.pasteNumber(forRow: index, count: count) : nil
-                }
+                },
+                onShowInList: canShowInList ? { index in
+                    vaultHitIndex = nil
+                    selectedIndex = index
+                    showInList()
+                } : nil,
+                revealCount: revealCount
             )
             }
             footerBar
@@ -772,6 +801,9 @@ struct QuickPickerView: View {
                 guard showsVaultFolderBar else { return }
                 openVaultFolderEditor(for: nil)
             }
+            // ⌥S: leave the search, keep the row.
+            tabInterceptor.onOptionS = { showInList() }
+            tabInterceptor.canShowInList = { canShowInList }
             tabInterceptor.isPasswordsTab = { isPasswordsTab && vaultManager.isUnlocked }
             // ⌥ letters can be part of a password: let them type.
             tabInterceptor.passesOptionKeys = { isTypingVaultPassword }
@@ -1542,7 +1574,62 @@ struct QuickPickerView: View {
         }
     }
 
+    // MARK: - ⌥S Show in List
+
+    /// Something filters the list: a search or chips. The folders of the
+    /// Passwords tab don't count, they are where an entry is.
+    private var canShowInList: Bool {
+        let isSearching = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return isPasswordsTab ? isSearching && vaultManager.isUnlocked : isSearching || !chipSelection.isEmpty
+    }
+
+    /// Drops the search and the chips and keeps the selected row, now among
+    /// its neighbors. A password found on another tab opens on its own.
+    private func showInList() {
+        guard canShowInList else { return }
+        let textChanges = searchText.isEmpty ? 0 : 1
+        if let entry = isPasswordsTab ? vaultEntries[safe: vaultIndex] : selectedVaultHit {
+            pendingReveal = PendingReveal(
+                target: .password(entry.id), changesLeft: textChanges + (isPasswordsTab ? 0 : 1))
+            activeTab = .passwords
+        } else if !isPasswordsTab, let item = filteredItems[safe: selectedIndex] {
+            pendingReveal = PendingReveal(
+                target: .item(item.persistentModelID, position: viewModel.historyPosition(of: item)),
+                changesLeft: textChanges + (chipSelection.isEmpty ? 0 : 1))
+            chipSelection = ChipSelection()
+        } else {
+            return
+        }
+        searchText = ""
+        // A click on the button took the cursor out of the search field.
+        isSearchFocused = false
+        DispatchQueue.main.async { isSearchFocused = true }
+    }
+
+    /// Selects the row ⌥S asked for, after the list was loaded without the
+    /// search.
+    private func revealPendingRow() {
+        guard var reveal = pendingReveal else { return }
+        reveal.changesLeft -= 1
+        pendingReveal = reveal.changesLeft > 0 ? reveal : nil
+        switch reveal.target {
+        case .password(let id):
+            guard isPasswordsTab else { return }
+            selectVaultEntry(id)
+        case .item(let id, _):
+            guard let index = filteredItems.firstIndex(where: { $0.persistentModelID == id }) else { return }
+            selectedIndex = index
+        }
+        revealCount += 1
+    }
+
+    /// Loads the active tab's rows from the start.
     private func reloadForActiveTab() {
+        loadActiveTab()
+        revealPendingRow()
+    }
+
+    private func loadActiveTab() {
         if activeTab == .passwords {
             searchTask?.cancel()
             quickPickerItems = []
@@ -2057,7 +2144,12 @@ struct QuickPickerView: View {
             .padding(.top, 6)
             .padding(.bottom, 2)
             ForEach(Array(vaultSearchHits.enumerated()), id: \.element.id) { index, entry in
-                QPVaultRow(entry: entry, isSelected: vaultHitIndex == index, isRevealed: false, showsEye: false)
+                QPVaultRow(
+                    entry: entry, isSelected: vaultHitIndex == index, isRevealed: false, showsEye: false,
+                    onShowInList: {
+                        vaultHitIndex = index
+                        showInList()
+                    })
                     .contentShape(Rectangle())
                     .onTapGesture {
                         vaultHitIndex = index
@@ -2423,8 +2515,13 @@ struct QuickPickerView: View {
     private static let pageSize = 50
 
     private func loadInitialItems() {
-        quickPickerItems = viewModel.historyPage(offset: 0, limit: Self.initialPageSize)
-        hasMoreItems = quickPickerItems.count == Self.initialPageSize
+        var limit = Self.initialPageSize
+        // ⌥S on an old item: load down to it, and some rows below.
+        if case .item(_, let position?) = pendingReveal?.target {
+            limit = max(limit, position + Self.pageSize)
+        }
+        quickPickerItems = viewModel.historyPage(offset: 0, limit: limit)
+        hasMoreItems = quickPickerItems.count == limit
         isLoadingItems = false
     }
 
@@ -2499,6 +2596,10 @@ final class TabKeyInterceptor: ObservableObject {
     /// ⌥F / ⌥N on the unlocked Passwords tab: edit the open folder, new folder.
     var onOptionF: (() -> Void)?
     var onOptionN: (() -> Void)?
+    /// ⌥S: show the selected row in the list without the search; taken only
+    /// while `canShowInList`, asked synchronously.
+    var onOptionS: (() -> Void)?
+    var canShowInList: (() -> Bool)?
     /// ⌥1…⌥9 on the unlocked Passwords tab: the selected entry into folder N.
     var onOptionDigit: ((Int) -> Void)?
     /// Set while the Passwords editor is open: ⌥1…⌥9 are its folder keys
@@ -2549,6 +2650,7 @@ final class TabKeyInterceptor: ObservableObject {
     private static let kKeyCode: UInt16 = 40
     private static let rKeyCode: UInt16 = 15
     private static let nKeyCode: UInt16 = 45
+    private static let sKeyCode: UInt16 = 1
     /// Delete (⌫) and forward delete (⌦).
     private static let deleteKeyCodes: Set<UInt16> = [51, 117]
     private static let escapeKeyCode: UInt16 = 53
@@ -2584,6 +2686,8 @@ final class TabKeyInterceptor: ObservableObject {
         hasChips = nil
         onOptionF = nil
         onOptionN = nil
+        onOptionS = nil
+        canShowInList = nil
         onOptionDigit = nil
         editorTakesOptionDigits = false
         onEditorKey = nil
@@ -2639,6 +2743,19 @@ final class TabKeyInterceptor: ObservableObject {
 
         if passesOptionKeys?() == true, event.keyCode != Self.tabKeyCode {
             return event
+        }
+
+        // ⌥S (⌥ alone). A held key's repeats come when the search is gone
+        // already and would type "ß" into it.
+        if event.keyCode == Self.sKeyCode,
+           flags.intersection([.command, .option, .control, .shift]) == .option {
+            if event.isARepeat { return nil }
+            if canShowInList?() == true {
+                DispatchQueue.main.async { [weak self] in
+                    self?.onOptionS?()
+                }
+                return nil
+            }
         }
 
         // ⌥1…⌥9 (⌥ alone) on the unlocked Passwords tab: folders.

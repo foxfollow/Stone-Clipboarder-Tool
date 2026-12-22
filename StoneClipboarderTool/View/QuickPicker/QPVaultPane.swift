@@ -28,6 +28,12 @@ struct QPVaultPane: View {
     var onToggleFolder: (VaultPayload, UUID) -> Void = { _, _ in }
     /// Context menu "No Folder": out of every folder.
     var onClearFolders: (VaultPayload) -> Void = { _ in }
+    /// Leaves the search and shows row `index` in its folder; nil while not
+    /// searching.
+    var onShowInList: ((Int) -> Void)?
+    /// Changes when the selected row has to be scrolled to even if its
+    /// index is the same as before.
+    var revealCount = 0
 
     var body: some View {
         if vaultManager.isUnlocked {
@@ -147,7 +153,8 @@ struct QPVaultPane: View {
                             onToggleReveal: { onToggleReveal(entry) },
                             pasteNumber: showsPasteNumbers
                                 ? QPTab.passwords.pasteNumber(forRow: index, count: entries.count) : nil,
-                            folders: tags(for: entry))
+                            folders: tags(for: entry),
+                            onShowInList: onShowInList.map { show in { show(index) } })
                             .draggable(VaultEntryDrag.text(for: entry.id)) {
                                 Label(entry.displayName, systemImage: "key.fill")
                                     .padding(6)
@@ -165,6 +172,9 @@ struct QPVaultPane: View {
                                 }
                                 Button(entry.id == revealedID ? "Hide  ⌥R" : "Show  ⌥R") {
                                     onToggleReveal(entry)
+                                }
+                                if let onShowInList {
+                                    Button("Show in List  ⌥S") { onShowInList(index) }
                                 }
                                 Button("Edit: Name, Folders, Order…  ⌥E") {
                                     selectedIndex = index
@@ -192,6 +202,10 @@ struct QPVaultPane: View {
                     }
                 }
             }
+            .onChange(of: revealCount) { _, _ in
+                scrollToSelection(proxy)
+                DispatchQueue.main.async { scrollToSelection(proxy) }
+            }
             .onChange(of: selectedIndex) { _, newIndex in
                 guard entries.indices.contains(newIndex) else { return }
                 let entry = entries[newIndex]
@@ -200,6 +214,11 @@ struct QPVaultPane: View {
                 }
             }
         }
+    }
+
+    private func scrollToSelection(_ proxy: ScrollViewProxy) {
+        guard entries.indices.contains(selectedIndex) else { return }
+        proxy.scrollTo(entries[selectedIndex].id, anchor: .center)
     }
 
     /// The entry's folders in bar order, without the one folder open.
