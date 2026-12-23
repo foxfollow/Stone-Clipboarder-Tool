@@ -47,14 +47,23 @@ struct AccessibilitySettingsView: View {
                     .foregroundColor(.secondary)
 
                 if !accessibilityGranted {
-                    Text("Allow it in \(PasteAccess.settingsLocation). If macOS asks which apps it may control, choose the apps you paste into.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    PasteAccessSteps()
 
                     Button("Allow Pasting…") {
                         PasteAccess.request()
                     }
                     .settingsAnchor("accessibility.open")
+                } else if PasteAccess.hasProtectionOverride {
+                    // macOS doesn't say which apps were chosen, and drops
+                    // the paste into any other without a word.
+                    Text("If you allowed only some apps, pasting into others does nothing: click ⓘ next to StoneClipboarder in the list and add them, set to Always. macOS shows in the menu bar when the app pastes.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+
+                    Button("Choose Apps in System Settings…") {
+                        PasteAccess.openSystemSettings()
+                    }
+                    .settingsAnchor("accessibility.apps")
                 }
             }
         }

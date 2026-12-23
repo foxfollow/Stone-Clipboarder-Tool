@@ -314,6 +314,9 @@ enum SettingsSearchIndex {
         entry("accessibility.open", "Allow Pasting", .accessibility, "Paste Permission",
               keywords: ["system settings", "grant", "accessibility"], note: "When access isn't granted",
               parent: "accessibility.status"),
+        entry("accessibility.apps", "Choose the apps to paste into", .accessibility, "Paste Permission",
+              keywords: ["system settings", "system & app protection override", "always", "ask first"],
+              note: "macOS 27.3 and later, when access is granted", parent: "accessibility.status"),
     ]
 
     private static let about: [SettingsSearchEntry] = [

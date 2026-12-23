@@ -12,7 +12,13 @@ hand with this list.
 2. Allow pasting: Settings → Permissions → Allow Pasting. macOS 27.3 and
    later list it under Privacy & Security → System & App Protection
    Override, earlier versions under Accessibility. Without it hotkeys
-   still copy, but pasting (⌘V and type-out) shows an alert instead.
+   still copy, but pasting (⌘V and type-out) shows an alert with the steps
+   instead. On 27.3+ try both ways, since they answer differently:
+   - Choose Apps with TextEdit set to Always: Settings → Permissions says
+     Granted, ⏎ and ⌘⇧⏎ reach TextEdit; in an app that isn't chosen
+     nothing arrives, and ⌘V by hand pastes the item.
+   - Override System Protections: pasting works everywhere.
+   Allow Pasting… and Choose Apps in System Settings… open that list.
 3. Have some text, an image (a screenshot copied with ⌃⇧⌘4) and a file
    (copy one in Finder) ready.
 

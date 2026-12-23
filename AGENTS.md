@@ -153,7 +153,10 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
 - **Permissions.** The app asks macOS for one thing: posting key events
   (`PasteAccess`, `CGRequestPostEventAccess`). Don't call the Accessibility
   API (`AXIsProcessTrustedWithOptions`, `AXUIElement`), which puts the app
-  under "control your entire Mac". A key needed while another app is in
+  under "control your entire Mac". The one exception is
+  `AXIsProcessTrusted()` in `PasteAccess.isGranted`: it never prompts, and
+  on macOS 27.3+ it alone tells that the user allowed only chosen apps
+  (`CGPreflightPostEventAccess` says no then). A key needed while another app is in
   front goes through a Carbon hotkey (`TransientHotkey`). Esc in the Quick
   Picker and ⌘ over click-through pins still use global key monitors, which
   macOS feeds only once the app is allowed to paste.

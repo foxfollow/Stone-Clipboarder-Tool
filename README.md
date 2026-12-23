@@ -149,11 +149,27 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 - macOS 15.0+
 - Xcode 26+ (for building from source: the project uses an Icon Composer app icon and macOS 26 APIs behind availability checks)
 
+## Paste permission
+
+The app asks macOS for one thing: to send ⌘V (or type the text) to the app you paste into. History, hotkeys and copying work without it: press ⌘V yourself. Settings → Permissions shows the status and these steps.
+
+**macOS 27.3 and later**
+
+1. Open System Settings → Privacy & Security → System & App Protection Override
+2. Click **+** and pick StoneClipboarder under *Recently Requested*, or *Choose App…* → Applications
+3. Click **Choose Apps**, add the apps you paste into and set each to **Always** (with *Ask First* macOS may drop the paste without asking). Pasting into an app that isn't on the list does nothing; add it later with ⓘ
+
+To paste into every app without a list, click **Override System Protections** instead and confirm the warnings. That is the wider access: macOS then lets the app control the whole Mac.
+
+**Earlier versions**: turn on StoneClipboarder in System Settings → Privacy & Security → Accessibility.
+
+Already listed, but pasting stopped after an update? Remove the app with **−** and add it again.
+
 ## Building
 
 1. Open `StoneClipboarderTool.xcodeproj` in Xcode
 2. Build and run the project
-3. Allow pasting when asked (Settings → Permissions). It lets the app send ⌘V to the app you paste into; macOS 27.3+ lists it under Privacy & Security → System & App Protection Override, earlier versions under Accessibility
+3. Allow pasting when asked, see [Paste permission](#paste-permission)
 
 The app uses SwiftUI and SwiftData for a modern, native macOS experience.
 
