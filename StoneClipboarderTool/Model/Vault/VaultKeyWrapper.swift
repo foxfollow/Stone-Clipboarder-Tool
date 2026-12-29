@@ -24,6 +24,9 @@ enum VaultKeyWrapper {
     /// OWASP's 2023 figure for PBKDF2-HMAC-SHA256; about a third of a
     /// second on Apple silicon, run off the main thread.
     static let defaultRounds: UInt32 = 600_000
+    /// More than the app ever writes. The count is read before anything is
+    /// authenticated, and a damaged one could keep PBKDF2 busy for hours.
+    static let maximumRounds: UInt32 = 10_000_000
     static let saltLength = 16
 
     enum Failure: Error, Equatable {
@@ -31,6 +34,8 @@ enum VaultKeyWrapper {
         case unsupportedVersion(UInt8)
         case wrongPassword
         case derivationFailed
+        case invalidRounds
+        case noRandomness
         case emptyPassword
     }
 
@@ -44,7 +49,7 @@ enum VaultKeyWrapper {
         _ key: SymmetricKey, password: String, rounds: UInt32 = defaultRounds, salt: Data? = nil
     ) throws -> Data {
         guard !password.isEmpty else { throw Failure.emptyPassword }
-        let salt = salt ?? randomSalt()
+        let salt = try salt ?? randomSalt()
         var header = magic + Data([version])
         var bigEndianRounds = rounds.bigEndian
         header.append(Data(bytes: &bigEndianRounds, count: 4))
@@ -63,6 +68,7 @@ enum VaultKeyWrapper {
         guard fileVersion == version else { throw Failure.unsupportedVersion(fileVersion) }
         let roundsStart = magic.count + 1
         let rounds = bytes[roundsStart..<roundsStart + 4].reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+        guard (1...maximumRounds).contains(rounds) else { throw Failure.invalidRounds }
         let salt = Data(bytes[(roundsStart + 4)..<headerLength])
         let header = Data(bytes[0..<headerLength])
 
@@ -94,9 +100,11 @@ enum VaultKeyWrapper {
         return SymmetricKey(data: derived)
     }
 
-    private static func randomSalt() -> Data {
+    private static func randomSalt() throws -> Data {
         var bytes = [UInt8](repeating: 0, count: saltLength)
-        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+            throw Failure.noRandomness
+        }
         return Data(bytes)
     }
 }

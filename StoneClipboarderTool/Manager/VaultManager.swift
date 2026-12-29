@@ -78,6 +78,7 @@ final class VaultManager: ObservableObject {
     /// False when `folders.sctv` exists but didn't open: folder changes are
     /// refused, so the file isn't overwritten with an empty list.
     private var foldersWritable = true
+    private var passwordAttempts = VaultPasswordAttempts()
 
     nonisolated(unsafe) private var expiryTimer: Timer?
     nonisolated(unsafe) private var workspaceObservers: [NSObjectProtocol] = []
@@ -179,6 +180,11 @@ final class VaultManager: ObservableObject {
             return true
         }
         guard !isAuthenticating, !password.isEmpty else { return false }
+        let wait = passwordAttempts.secondsToWait(at: now())
+        guard wait == 0 else {
+            statusMessage = "Too many wrong passwords. Try again in \(wait) s."
+            return false
+        }
         isAuthenticating = true
         return await loadKeyAndUnlock(password: password, generation: lockGeneration)
     }
@@ -242,6 +248,7 @@ final class VaultManager: ObservableObject {
             if password == nil, usesPassword {
                 settingsManager?.vaultUsesPassword = false
             }
+            passwordAttempts = VaultPasswordAttempts()
             key = loadedKey
             fingerprintKey = loadedFingerprintKey ?? fingerprintKey
             isUnlocked = true
@@ -265,6 +272,7 @@ final class VaultManager: ObservableObject {
             statusMessage = "Enter your Passwords password."
             return false
         case .failure(VaultKeyWrapper.Failure.wrongPassword):
+            passwordAttempts.failed(at: now())
             statusMessage = "Wrong password."
             return false
         case .failure(let error):
