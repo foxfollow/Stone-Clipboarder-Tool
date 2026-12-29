@@ -57,7 +57,10 @@ hand with this list.
 - [ ] Pause (menu bar → pause timer): nothing is captured until it ends or
       you resume; the menu bar icon changes while paused.
 - [ ] Excluded apps (Settings → Excluded Apps): nothing copied in an
-      excluded app is saved.
+      excluded app is saved, also when you switch to another app right
+      after ⌘C.
+- [ ] Copy a password in a password manager (or the Passwords app): it isn't
+      saved, with exclusion off too.
 
 ## Main window
 
@@ -231,15 +234,21 @@ all pins, ⌃⌥M save the clipboard to the history.
       as they were; the Passwords page shows the "Not your main password
       manager" notice.
 - [ ] Settings → Security → Passwords → Require a Password: Save stays off
-      until the passwords match, are 6+ characters, the hint doesn't contain
+      until the passwords match, are 10+ characters, the hint doesn't contain
       it and the warning is confirmed. Then the locked tab's search field
       asks for the password (spaces and ⌥ letters type into it), shows the
-      hint, Touch ID isn't offered; a wrong password says so. Change and
+      hint, Touch ID isn't offered; a wrong password says so, and
+      from the fifth on the next try has to wait (5, 10, 20 … 60 s). A
+      shorter password set in an earlier version still unlocks. Change and
       Remove ask to unlock first; Remove brings Touch ID back. Delete All
       clears it.
 - [ ] ⏎ pastes text, an image, a file and text + image; nothing of it shows
       up in the history. After 30 s the clipboard is empty, unless something
-      else was copied in the meantime.
+      else was copied in the meantime. With "Never", ⌃⌥L, locking the screen
+      and quitting still empty it.
+- [ ] Paste a file entry, force-quit the app (Activity Monitor) and open it
+      again: the clipboard is empty and
+      `$TMPDIR/StoneClipboarderTool/PasteboardSecrets` is gone.
 - [ ] ⌘⇧⏎ types a password into a field that blocks paste.
 - [ ] The lock button next to the search field and "⌥L Lock" in the footer
       lock the tab. ⌃⌥L locks it from any app with the picker closed; it

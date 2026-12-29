@@ -43,7 +43,7 @@ item or pins, and the `ScreenshotTour` when asked (docs/DEMO_MODE.md).
 
 | File | Owns / does | Talks to |
 | --- | --- | --- |
-| ClipboardManager | 0.5 s pasteboard poll; capture rules (`captureKinds`); the frontmost app as `CaptureSource` (when `recordSourceApp`); size check and background read of copied files; the text's formatting (`RichText.read` off the main thread, only when the text is captured and `keepTextFormatting`; dropped if the pasteboard changed meanwhile); writes items back to the pasteboard (text with its formatting when asked), recording `changeCount` so its own writes aren't captured; takes its pasteboard in `init` so tests use a private one; pause timer; Save to File; `write(to:)` / `withPasteboardLock` serialize every write the app makes with background reads (NSPasteboard isn't thread-safe), `holdsOwnWrite` keeps reads of its own promises on the main thread; `captureCurrentClipboard` (⌃⌥M) saves the pasteboard on request, read off the main thread (Universal Clipboard content from a phone is fetched on that read), also while paused or from an excluded app, never concealed content, no source app for content from another device | CBViewModel via `onClipboardChange`; SettingsManager; `ExcludedApp` |
+| ClipboardManager | 0.5 s pasteboard poll; capture rules (`captureKinds`); the frontmost app as `CaptureSource` (when `recordSourceApp`); size check and background read of copied files; the text's formatting (`RichText.read` off the main thread, only when the text is captured and `keepTextFormatting`; dropped if the pasteboard changed meanwhile); writes items back to the pasteboard (text with its formatting when asked), recording `changeCount` so its own writes aren't captured; takes its pasteboard in `init` so tests use a private one; pause timer; Save to File; `write(to:)` / `withPasteboardLock` serialize every write the app makes with background reads (NSPasteboard isn't thread-safe), `holdsOwnWrite` keeps reads of its own promises on the main thread; `captureCurrentClipboard` (⌃⌥M) saves the pasteboard on request, read off the main thread (Universal Clipboard content from a phone is fetched on that read), also while paused or from an excluded app, never concealed content, no source app for content from another device; `mayCapture` is the one rule about types for both paths (concealed never, transient only on request); `isExcluded` checks every app in front since the last poll (`FrontAppTrail`) and says yes when the list can't be read (`exclusionListUnreadable`, shown in Settings → Excluded Apps); `maxFileSize` limits files, text and images; `clearSecret` / `clearLeftovers` take a pasted password back at lock, quit and the next launch | CBViewModel via `onClipboardChange`; SettingsManager; `ExcludedApp` |
 | HotkeyManager | Loads `HotkeyConfig`, registers Carbon hotkeys through `HotkeyShortcut`, runs the actions | CBViewModel (`copyAndUpdateItem`), PasteSimulator, QuickPickerDelegate, PinManager |
 | QuickPickerWindowManager | The non-activating `KeyCapturingPanel` hosting QuickPickerView; focus and key routing; click-outside/Esc; Quick Look vs custom preview; session-only position | CBViewModel, SettingsManager, PinManager, TypePaster |
 | TypePaster | ⌘⇧⏎ type-out: `KeyboardLayoutTables` maps characters to real key codes (active layout plus ASCII fallback, no keypad keys) and presses modifiers as real keys (SyntheticKeyboard); Esc cancels | CGEvent |
@@ -69,7 +69,8 @@ item or pins, and the `ScreenshotTour` when asked (docs/DEMO_MODE.md).
 | HotkeyShortcut | Parses and formats shortcut strings; the key table; reserved system shortcuts; Carbon modifier mask |
 | PinnedItemConfig | `@Model` pin: content snapshot plus layout and flags, settings container; `contentKey` |
 | ExcludedApp | `@Model` bundle id whose copies are ignored, settings container |
-| Vault/ | `VaultPayload` (one entry: type, title, content, image, file, `folderIDs`; dedupe, search, order), `VaultFolder` + `VaultFolderIndex` (the sealed folder list and the default folder) + `VaultFolderChip` / `VaultFolderSelection` (= `ChipSelectionOf<VaultFolderChip>`, the category chips' selection logic; none on = All), `VaultCrypto` ("SCTV" + version + AES-GCM, header and entry id authenticated), `VaultStore` (`<root>/<uuid>.sctv`, owner-only, atomic writes; a file that won't open is counted and kept), `VaultLockPolicy` (sliding unlock window), `VaultFingerprint` (HMAC of an entry's content under its own Keychain key: recognizes a copy of a saved entry while locked), `VaultKeyWrapper` (the vault key wrapped with the optional Passwords password: PBKDF2-HMAC-SHA256 600 000 rounds + AES-GCM), `VaultPasswordRules` |
+| FrontAppTrail | The apps in front since the last clipboard poll |
+| Vault/ | `VaultPayload` (one entry: type, title, content, image, file, `folderIDs`; dedupe, search, order), `VaultFolder` + `VaultFolderIndex` (the sealed folder list and the default folder) + `VaultFolderChip` / `VaultFolderSelection` (= `ChipSelectionOf<VaultFolderChip>`, the category chips' selection logic; none on = All), `VaultCrypto` ("SCTV" + version + AES-GCM, header and entry id authenticated), `VaultStore` (`<root>/<uuid>.sctv`, owner-only, atomic writes; a file that won't open is counted and kept), `VaultLockPolicy` (sliding unlock window), `VaultFingerprint` (HMAC of an entry's content under its own Keychain key: recognizes a copy of a saved entry while locked), `VaultKeyWrapper` (the vault key wrapped with the optional Passwords password: PBKDF2-HMAC-SHA256 600 000 rounds + AES-GCM), `VaultPasswordRules` (10 characters for a new one), `VaultPasswordAttempts` (wrong passwords have to wait) |
 | Types/ | Persisted enums (`CBItemType`, `ClipboardCaptureMode`, `QuickLookMode`, `QuickLookTriggerKey`, `FormattedTextPreview`, `TimeUnit`), `ClipboardContent`, the ClipboardManager → CBViewModel handoff (text carries its `RichText`), and `RichText`: RTF / HTML bytes read from and written to the pasteboard, RTF joins and the formatting hash. HTML is never decoded (WebKit could load remote resources) |
 
 ### ViewModel/CBViewModel.swift
@@ -113,7 +114,7 @@ user's OCR result (⌥⏎, Extract Text) on the image.
 | PasteAccess | The app's one macOS permission: posting key events (`CGPreflightPostEventAccess` / `CGRequestPostEventAccess`), never the Accessibility API, except reading `AXIsProcessTrusted()` on 27.3+, where chosen apps ("Choose Apps") don't show in the event-posting check. Where macOS lists it (System & App Protection Override from 27.3, Accessibility before), the steps for both (also in Settings → Permissions, `PasteAccessSteps`), the alert, opening the list |
 | TransientHotkey | A Carbon hotkey that lives only while something runs (Esc during type-out): no permission needed, and the key doesn't reach the target app |
 | SyntheticKeyboard | Key events as a keyboard makes them, for PasteSimulator and TypePaster: modifiers as their own `flagsChanged` keys with device bits, a short hold per key, waiting for the shortcut's modifiers to be released. Remote desktops (Windows App) and web consoles need this. `releaseModifiers` first tells the target app every modifier is up: it saw the picker shortcut's ⌃⌥ go down, never up |
-| PasteboardFileStore | Temp files behind file items on the pasteboard |
+| PasteboardFileStore | Temp files behind file items on the pasteboard; `writeSecret` for Passwords files, in a folder of their own |
 | PasteboardReadWatch | An image put on the pasteboard as a promise (PNG, TIFF); tells when another app read it, so a multi-paste writes the next image only then (`PasteSimulator.paste(readWatch:)`) |
 | TextRecognizer | Vision OCR |
 
@@ -149,13 +150,13 @@ and closes the panel when the picker or the editor closes.
 
 ### Persistent state
 
-All under `~/Library/Application Support/StoneClipboarderTool/` (inside the
+All under `~/Library/Application Support/StoneClipboarderTool/` (0700; inside the
 app's container for sandboxed Debug builds).
 
 | What | Where |
 | --- | --- |
 | Clipboard history | `ClipboardHistory.store`, blobs in `.ClipboardHistory_SUPPORT/` |
-| Hotkeys, excluded apps, pins | `Settings.store` |
+| Hotkeys, excluded apps, pins | `Settings.store`; one that couldn't be opened is kept as `Settings.store.damaged` (AppDelegate warns, and pauses capturing if exclusion was on). A damaged history is deleted |
 | Passwords | `Vault/<uuid>.sctv`, sealed; `Vault/folders.sctv` (the folders and the default folder, sealed with the same key; only `vaultStartFolder` and `vaultSearchAllFolders` are in UserDefaults); `Vault/fingerprints` (one HMAC per entry); the keys in the login keychain (service `d3f0ld.StoneClipboarderTool.vault`, accounts `vault-key`, raw or password-wrapped, `vault-fingerprint-key` and `vault-password-hint`); never in UserDefaults |
 | Settings | UserDefaults through SettingsManager; keys are the property names. `enableErrorFileLogging` is also read by ErrorLogger; `itemCategories` is a JSON array of `ItemCategory` (fields a newer version wrote are written back unless edited here) |
 | Error log | `StoneClipboarder_errors.log` (+ `.old.log`) |
@@ -164,7 +165,8 @@ app's container for sandboxed Debug builds).
 
 | Purpose | Location | Lifetime |
 | --- | --- | --- |
-| File items put on the pasteboard | `$TMPDIR/StoneClipboarderTool/Pasteboard/<uuid>/` | until the next file copy; a pasted password file also when the clipboard is cleared |
+| File items put on the pasteboard | `$TMPDIR/StoneClipboarderTool/Pasteboard/<uuid>/` | until the next file copy; at launch all but the one still on the pasteboard are removed |
+| A pasted Passwords file | `$TMPDIR/StoneClipboarderTool/PasteboardSecrets/<uuid>/` (0700, file 0600) | until the clipboard holds something else, is cleared, Passwords locks or the app quits; any left over at launch |
 | Open in Preview / TextEdit / default app | `$TMPDIR/StoneClipboarderTool/Open/<uuid>/` | 60 s; all removed at launch and quit |
 | Quick Look previews | `Application Support/StoneClipboarderTool/Previews/Session_<uuid>/` | 10 min (timer, next preview or launch); all removed at quit |
 | Quick Look of a Passwords entry | `…/Previews/Secret_<uuid>/` (0700, file 0600) | until the preview closes, the picker closes or the next entry shows; any left over at launch and quit |
