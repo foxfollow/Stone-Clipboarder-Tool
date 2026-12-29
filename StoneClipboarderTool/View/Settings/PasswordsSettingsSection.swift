@@ -111,7 +111,7 @@ struct PasswordsSettingsSection: View {
                 }
             }
             .pickerStyle(.menu)
-            .help("Only if the clipboard still holds the pasted password.")
+            .help("Only if the clipboard still holds the pasted password. Locking Passwords and quitting clear it too, also with Never.")
             .settingsAnchor("passwords.clearClipboard")
 
             HStack {

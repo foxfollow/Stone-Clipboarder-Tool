@@ -11,6 +11,7 @@ import SwiftUI
 
 struct ExcludedAppsSettingsView: View {
     @EnvironmentObject var settingsManager: SettingsManager
+    @EnvironmentObject var cbViewModel: CBViewModel
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \ExcludedApp.appName) private var excludedApps: [ExcludedApp]
 
@@ -25,10 +26,13 @@ struct ExcludedAppsSettingsView: View {
                     .help("When enabled, clipboard content from selected apps will not be saved")
                 
                 Text(
-                    "If enabled: Clipboard content copied from selected apps will not be saved to the database."
+                    "Copies made while one of these apps is in front, or was within the last half second, aren't saved. An app that copies from the background or the menu bar can't be told apart; copies a password manager marks as confidential are never saved, with or without this."
                 )
                 .font(.caption)
                 .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                ExclusionListWarning(clipboardManager: cbViewModel.getClipboardManager())
             }
 
             if settingsManager.enableAppExclusion {

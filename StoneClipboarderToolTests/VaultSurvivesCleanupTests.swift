@@ -21,6 +21,25 @@ final class VaultSurvivesCleanupTests: XCTestCase {
             ["Settings.store", "Settings.store-wal"])
     }
 
+    func testADamagedSettingsStoreIsSetAsideAndADamagedHistoryDeleted() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("StoreRecoveryTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func write(_ names: [String], _ text: String) throws {
+            for name in names { try Data(text.utf8).write(to: folder.appendingPathComponent(name)) }
+        }
+        try write(["Settings.store.damaged", "Settings.store.damaged-shm"], "older")
+        try write(["Settings.store", "Settings.store-wal", "ClipboardHistory.store", "ClipboardHistory.store-wal"], "now")
+
+        ModelContainerFactory.clearAway("Settings.store", in: folder, keepsDamaged: true)
+        ModelContainerFactory.clearAway("ClipboardHistory.store", in: folder, keepsDamaged: false)
+
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted(),
+                       ["Settings.store.damaged", "Settings.store.damaged-wal"])
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("Settings.store.damaged"), encoding: .utf8), "now")
+    }
+
     func testVaultNeverMatchesARecoveryFile() {
         let vault = VaultStore.defaultRoot.lastPathComponent
         XCTAssertEqual(vault, "Vault")

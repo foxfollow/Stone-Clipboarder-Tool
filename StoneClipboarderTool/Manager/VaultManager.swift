@@ -354,9 +354,11 @@ final class VaultManager: ObservableObject {
         }
     }
 
-    /// Drops the key and the decrypted entries.
+    /// Drops the key and the decrypted entries, and takes a pasted entry
+    /// off the clipboard if it is still there.
     func lock() {
         lockGeneration += 1
+        clipboardManager?.clearSecret()
         expiryTimer?.invalidate()
         expiryTimer = nil
         key = nil
