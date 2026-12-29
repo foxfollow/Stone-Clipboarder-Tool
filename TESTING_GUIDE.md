@@ -63,6 +63,14 @@ hand with this list.
       saved, with exclusion off too. With "Save copies marked as
       confidential" (Settings → Excluded Apps, off by default) it is; a
       password pasted from the app's own Passwords tab never is.
+- [ ] After that copy, and after copying a file over "Largest copy to save"
+      (Settings → General, 100 MB by default), the Quick Picker shows an
+      orange notice above the first item with the reason. It isn't there
+      while searching, on Favs or Passwords, and goes once something else is
+      saved. "Change in Settings…" closes the picker and opens Settings at
+      the row, lit up, also with the main window open or hidden; "Don't Show
+      Again" turns off "Say when the last copy wasn't saved"; ✕ closes it.
+      The arrows and ⏎ ignore it.
 
 ## Main window
 

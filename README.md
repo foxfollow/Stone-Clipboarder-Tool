@@ -67,6 +67,7 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 - **Clipboard Capture Modes**: Choose to capture only text, only images, or both (useful for Microsoft Word text-only paste)
 - **Keep Text Formatting**: Bold, fonts, colors and links copied from Pages, Notes, Mail or a browser are saved and pasted back (on by default; off pastes plain text). ⇧Return in the Quick Picker pastes plain text, or the other way round if you prefer
 - **OCR Text Recognition**: Extract text from images using Apple Vision framework (Added in v1.2.0)
+- **Says What It Skipped**: When the last copy wasn't saved, too large (you set the limit, 10 to 500 MB) or a password marked as confidential, the Quick Picker says so and leads to the setting
 - **Combined Clipboard Items**: Save text and image as a single item (BETA - Added in v1.2.0)
 - **Global Hotkeys**: System-wide keyboard shortcuts for instant clipboard access (⌃⌥1-0, ⌃⇧1-0, ⌃⌥L locks Passwords, ⌃⌥M saves the clipboard, e.g. a copy from your iPhone)
 - **Quick Picker Window**: Spotlight-like floating panel (⌃⌥Space) for fast item selection; ⌘1…⌘6 switch tabs, in an order you choose

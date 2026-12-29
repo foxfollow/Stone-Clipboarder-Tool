@@ -165,6 +165,33 @@ final class SettingsManager: ObservableObject {
         }
     }
 
+    static let maxCopySizeChoicesMB = [10, 25, 50, 100, 250, 500]
+    static let defaultMaxCopySizeMB = 100
+
+    /// Copies above this aren't saved. A copy is held in memory whole while
+    /// it is saved, so there is no "unlimited".
+    @Published var maxCopySizeMB: Int {
+        didSet {
+            defaults.set(maxCopySizeMB, forKey: "maxCopySizeMB")
+        }
+    }
+
+    private static func validCopySize(_ stored: Int?) -> Int {
+        guard let stored, stored > 0 else { return defaultMaxCopySizeMB }
+        return min(stored, maxCopySizeChoicesMB.last ?? defaultMaxCopySizeMB)
+    }
+
+    /// The Quick Picker says when the latest copy wasn't saved, and why.
+    @Published var showSkippedCopyNotice: Bool {
+        didSet {
+            defaults.set(showSkippedCopyNotice, forKey: "showSkippedCopyNotice")
+        }
+    }
+
+    /// A `SettingsSearchIndex` entry an open or opening Settings window has
+    /// to show next (`SettingsWindow.open(at:)`). Not stored.
+    @Published var requestedSettingsEntry: String?
+
     @Published var lastPauseDuration: Int {
         didSet {
             defaults.set(lastPauseDuration, forKey: "lastPauseDuration")
@@ -609,6 +636,8 @@ final class SettingsManager: ObservableObject {
             defaults.object(forKey: "maxInactiveTime") as? Int ?? 30
         self.enableAppExclusion = defaults.object(forKey: "enableAppExclusion") as? Bool ?? false
         self.saveConfidentialCopies = defaults.object(forKey: "saveConfidentialCopies") as? Bool ?? false
+        self.maxCopySizeMB = Self.validCopySize(defaults.object(forKey: "maxCopySizeMB") as? Int)
+        self.showSkippedCopyNotice = defaults.object(forKey: "showSkippedCopyNotice") as? Bool ?? true
         self.lastPauseDuration = defaults.object(forKey: "lastPauseDuration") as? Int ?? 300 // Default 5 minutes
         self.enableErrorFileLogging = defaults.bool(forKey: ErrorLogger.enableFileLoggingKey) // Default false
 

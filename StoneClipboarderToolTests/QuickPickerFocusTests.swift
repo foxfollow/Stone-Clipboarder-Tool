@@ -60,6 +60,13 @@ final class QuickPickerFocusTests: XCTestCase {
         XCTAssertGreaterThan(QPQuickLookCoordinator.previewLevel.rawValue, NSWindow.Level.floating.rawValue)
     }
 
+    func testTheMainWindowIsNotOpenedAsSettings() {
+        XCTAssertTrue(SettingsWindow.isSettingsIdentifier("settings-AppWindow-1"))
+        XCTAssertTrue(SettingsWindow.isSettingsIdentifier("com_apple_SwiftUI_Settings_window"))
+        XCTAssertFalse(SettingsWindow.isSettingsIdentifier(
+            "SwiftUI.WindowGroup<SwiftUI.ModifiedContent<ContentView, Optional<SettingsManager>>>-1-AppWindow-1"))
+    }
+
     func testOpenSettingsPutTheAppInTheDock() {
         XCTAssertEqual(SettingsWindow.activationPolicy(showMainWindow: false, settingsOpen: true), .regular)
         XCTAssertEqual(SettingsWindow.activationPolicy(showMainWindow: false, settingsOpen: false), .accessory)

@@ -262,6 +262,9 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
             onVaultAuthenticationEnded: { [weak self] in
                 self?.reclaimFocusAfterAuthentication()
             },
+            onOpenSettings: { [weak self] copy in
+                self?.openSettings(for: copy)
+            },
             vaultPreview: QPVaultPreviewActions(
                 toggle: { [weak self] entry, expanded in self?.toggleVaultPreview(for: entry, expanded: expanded) },
                 update: { [weak self] entry in self?.updateVaultPreview(for: entry) },
@@ -341,6 +344,14 @@ class QuickPickerWindowManager: NSObject, ObservableObject, QuickPickerDelegate 
     /// would have gone without `focusMovedAway`, so the keyboard isn't left
     /// with a hidden app. Not when the click brought up a window of this app
     /// (its Dock icon): that one keeps the focus.
+    private func openSettings(for copy: SkippedCopy) {
+        guard let settingsManager else { return }
+        cbViewModel?.getClipboardManager().dismissSkippedCopy()
+        // Settings take the focus, not the app the picker was opened over.
+        hideQuickPicker(focusMovedAway: true)
+        SettingsWindow.open(at: copy.settingsEntryID, settingsManager: settingsManager)
+    }
+
     func hideQuickPicker(focusMovedAway: Bool = false, confirmFocusAfter delay: TimeInterval? = nil) {
         pendingQLDismiss?.cancel()
         pendingQLDismiss = nil

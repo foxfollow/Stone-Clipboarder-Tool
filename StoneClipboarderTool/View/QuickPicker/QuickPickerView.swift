@@ -179,6 +179,8 @@ struct QuickPickerView: View {
     // the window manager's TypePaster so it survives the picker closing and
     // stays cancellable.
     let onTypePaste: (String) -> Void
+    /// Closes the picker and opens Settings at what kept a copy out.
+    let onOpenSettings: (SkippedCopy) -> Void
     /// The Touch ID prompt is gone: take the focus back.
     let onVaultAuthenticationEnded: () -> Void
     let vaultPreview: QPVaultPreviewActions
@@ -197,6 +199,7 @@ struct QuickPickerView: View {
         isPreviewVisible: @escaping () -> Bool = { false },
         onTypePaste: @escaping (String) -> Void = { _ in },
         onVaultAuthenticationEnded: @escaping () -> Void = {},
+        onOpenSettings: @escaping (SkippedCopy) -> Void = { _ in },
         vaultPreview: QPVaultPreviewActions = QPVaultPreviewActions(),
         initialTab: QPTab? = nil
     ) {
@@ -209,6 +212,7 @@ struct QuickPickerView: View {
         self.isPreviewVisible = isPreviewVisible
         self.onTypePaste = onTypePaste
         self.onVaultAuthenticationEnded = onVaultAuthenticationEnded
+        self.onOpenSettings = onOpenSettings
         self.vaultPreview = vaultPreview
         self.initialTab = initialTab
         // Previews and a missing manager get an inert in-memory vault, never
@@ -559,6 +563,13 @@ struct QuickPickerView: View {
             }
     }
 
+    /// Above the newest items, where the missing copy would be: not among
+    /// search results or favorites.
+    private var showsSkippedCopy: Bool {
+        settingsManager?.showSkippedCopyNotice ?? true
+            && activeTab != .favorites && searchText.isEmpty && chipSelection.isEmpty
+    }
+
     @ViewBuilder
     private var mainContent: some View {
         VStack(spacing: 0) {
@@ -633,6 +644,16 @@ struct QuickPickerView: View {
                     revealCount: revealCount
                 )
             } else {
+            if showsSkippedCopy {
+                QPSkippedCopyBanner(
+                    clipboardManager: viewModel.getClipboardManager(),
+                    onOpenSettings: onOpenSettings,
+                    onDisable: { settingsManager?.showSkippedCopyNotice = false },
+                    onDone: {
+                        isSearchFocused = false
+                        DispatchQueue.main.async { isSearchFocused = true }
+                    })
+            }
             if !vaultSearchHits.isEmpty {
                 vaultHitsSection
             }

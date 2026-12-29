@@ -62,6 +62,9 @@ struct SettingsView: View {
                 showAutoStartPrompt = true
             }
         }
+        .onChange(of: settingsManager.requestedSettingsEntry, initial: true) { _, entryID in
+            showRequested(entryID)
+        }
         .alert("Launch at Login", isPresented: $showAutoStartPrompt) {
             Button("Enable") { settingsManager.startAtLogin = true }
             Button("Not Now", role: .cancel) { /* No action needed for cancel */ }
@@ -75,6 +78,18 @@ struct SettingsView: View {
         guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         let entries = SettingsSearchIndex.entries(categories: settingsManager.itemCategories)
         return SettingsSearchIndex.search(searchText, in: entries)
+    }
+
+    /// A row asked for from elsewhere (`SettingsWindow.open(at:)`).
+    private func showRequested(_ entryID: String?) {
+        guard let entryID else { return }
+        let entries = SettingsSearchIndex.entries(categories: settingsManager.itemCategories)
+        if let entry = entries.first(where: { $0.id == entryID }) {
+            searchText = ""
+            pick(entry)
+        }
+        // Not while the view is updating.
+        DispatchQueue.main.async { settingsManager.requestedSettingsEntry = nil }
     }
 
     /// Opens the result's page, scrolls to its row and lights it up for a

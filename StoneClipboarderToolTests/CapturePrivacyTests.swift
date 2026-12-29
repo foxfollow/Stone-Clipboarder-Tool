@@ -207,10 +207,88 @@ final class CapturePrivacyTests: XCTestCase {
 
     func testTextAndImagesHaveALimitToo() {
         let five = Data(repeating: 1, count: 5)
-        XCTAssertTrue(ClipboardManager.isWithinSizeLimit(.text("12345", nil), limit: 5))
-        XCTAssertFalse(ClipboardManager.isWithinSizeLimit(.text("їжак", nil), limit: 5))  // 8 bytes
-        XCTAssertFalse(ClipboardManager.isWithinSizeLimit(.image(five), limit: 4))
-        XCTAssertFalse(ClipboardManager.isWithinSizeLimit(.combined("1", five, nil), limit: 5))
+        XCTAssertEqual(ClipboardManager.size(of: .text("їжак", nil)), 8, "bytes, not characters")
+        XCTAssertEqual(ClipboardManager.size(of: .image(five)), 5)
+        XCTAssertEqual(ClipboardManager.size(of: .combined("1", five, nil)), 6)
+    }
+
+    func testTheSizeLimitComesFromSettings() throws {
+        XCTAssertEqual(settings.maxCopySizeMB, 100)
+        for (stored, expected) in [(25, 25), (0, 100), (-3, 100), (90_000, 500)] {
+            isolated.defaults.set(stored, forKey: "maxCopySizeMB")
+            XCTAssertEqual(SettingsManager(defaults: isolated.defaults).maxCopySizeMB, expected)
+        }
+    }
+
+    // MARK: - The notice about the latest copy
+
+    private func sparseFile(megabytes: Int) throws -> URL {
+        let file = root.appendingPathComponent("\(megabytes).bin")
+        FileManager.default.createFile(atPath: file.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: UInt64(megabytes * 1024 * 1024))
+        try handle.close()
+        return file
+    }
+
+    func testAFileOverTheLimitIsNotedUntilTheNextSavedCopy() async throws {
+        settings.maxCopySizeMB = 1
+        copy([.fileURL: Data(try sparseFile(megabytes: 3).absoluteString.utf8)])
+        await poll(expecting: 0)
+        XCTAssertTrue(captured.isEmpty)
+        let mb = 1024 * 1024
+        XCTAssertEqual(manager.skippedCopy?.reason, .tooLarge(size: 3 * mb, limit: mb))
+        XCTAssertEqual(manager.skippedCopy?.title, "Last copy not saved: 3 MB, over the 1 MB limit")
+
+        // On request too, and a cleared clipboard isn't a later copy.
+        manager.dismissSkippedCopy()
+        let saved = await withCheckedContinuation { continuation in
+            manager.captureCurrentClipboard { continuation.resume(returning: $0) }
+        }
+        XCTAssertFalse(saved)
+        XCTAssertNotNil(manager.skippedCopy)
+        ClipboardManager.withPasteboardLock { _ = pasteboard.clearContents() }
+        await poll(expecting: 0)
+        XCTAssertNotNil(manager.skippedCopy)
+
+        copy([.string: Data("small".utf8)])
+        await poll(expecting: 1)
+        XCTAssertNil(manager.skippedCopy)
+
+        settings.maxCopySizeMB = 10
+        captured = []
+        copy([.fileURL: Data(try sparseFile(megabytes: 3).absoluteString.utf8)])
+        await poll(expecting: 1)
+        XCTAssertEqual(captured.count, 1, "a higher limit lets it in")
+    }
+
+    func testTextOverTheLimitIsNoted() async {
+        settings.maxCopySizeMB = 1
+        copy([.string: Data(repeating: 0x61, count: 1024 * 1024 + 1)])
+        await poll(expecting: 0)
+        XCTAssertTrue(captured.isEmpty)
+        XCTAssertEqual(manager.skippedCopy?.title, "Last copy not saved: 2 MB, over the 1 MB limit")
+    }
+
+    func testAConfidentialCopyIsNotedButOneFromPasswordsIsNot() async {
+        let text = Data("not a real password".utf8)
+        copy([.string: text], marked: [ClipboardManager.transientType])
+        await poll(expecting: 0)
+        XCTAssertNil(manager.skippedCopy)
+        copy([.string: text], marked: [ClipboardManager.concealedType, ClipboardManager.ownSecretType])
+        await poll(expecting: 0)
+        XCTAssertNil(manager.skippedCopy)
+        copy([.string: text], marked: [ClipboardManager.concealedType])
+        await poll(expecting: 0)
+        XCTAssertEqual(manager.skippedCopy?.reason, .confidential)
+    }
+
+    func testEveryReasonLeadsToARowInSettings() {
+        let entries = SettingsSearchIndex.entries(categories: [])
+        for reason in [SkippedCopy.Reason.confidential, .tooLarge(size: 1, limit: 1), .exclusionListUnreadable] {
+            let id = SkippedCopy(reason: reason, date: Date()).settingsEntryID
+            XCTAssertTrue(entries.contains { $0.id == id }, id)
+        }
     }
 
     // MARK: - A pasted entry goes away

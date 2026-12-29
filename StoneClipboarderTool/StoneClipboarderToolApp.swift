@@ -692,6 +692,7 @@ enum ModelContainerFactory {
 @main
 struct StoneClipboarderToolApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @Environment(\.openWindow) private var openWindow
 
     @StateObject private var cbViewModel = CBViewModel()
     @StateObject private var settingsManager = SettingsManager(defaults: AppEnvironment.settingsDefaults)
@@ -795,6 +796,8 @@ struct StoneClipboarderToolApp: App {
         appDelegate.vaultManager = vaultManager
         appDelegate.clipboardContainer = clipboardContainer
         appDelegate.settingsContainer = settingsContainer
+
+        SettingsWindow.openNewWindow = { openWindow(id: "settings") }
 
         // Trigger setup (will only run once)
         appDelegate.performSetup()
