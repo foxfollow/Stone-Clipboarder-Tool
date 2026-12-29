@@ -67,11 +67,13 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 - **Clipboard Capture Modes**: Choose to capture only text, only images, or both (useful for Microsoft Word text-only paste)
 - **Keep Text Formatting**: Bold, fonts, colors and links copied from Pages, Notes, Mail or a browser are saved and pasted back (on by default; off pastes plain text). ⇧Return in the Quick Picker pastes plain text, or the other way round if you prefer
 - **OCR Text Recognition**: Extract text from images using Apple Vision framework (Added in v1.2.0)
+- **Says What It Skipped**: When the last copy wasn't saved, too large (you set the limit, 10 to 500 MB) or a password marked as confidential, the Quick Picker says so and leads to the setting
 - **Combined Clipboard Items**: Save text and image as a single item (BETA - Added in v1.2.0)
 - **Global Hotkeys**: System-wide keyboard shortcuts for instant clipboard access (⌃⌥1-0, ⌃⇧1-0, ⌃⌥L locks Passwords, ⌃⌥M saves the clipboard, e.g. a copy from your iPhone)
 - **Quick Picker Window**: Spotlight-like floating panel (⌃⌥Space) for fast item selection; ⌘1…⌘6 switch tabs, in an order you choose
-- **Passwords**: ⌥E then ⌥K moves an item (text, image, file) into an encrypted vault on your Mac (AES-256, key in your Keychain) and out of the history. Unlocks with Touch ID or an optional password of its own, locks with the screen, on sleep, when idle or with ⌃⌥L; pasting clears the clipboard after 30 seconds. Extra local storage, not a replacement for your password manager: it is never synced or backed up
+- **Passwords**: ⌥E then ⌥K moves an item (text, image, file) into an encrypted vault on your Mac (AES-256, key in your Keychain) and out of the history. Unlocks with Touch ID or an optional password of its own, locks with the screen, on sleep, when idle or with ⌃⌥L; pasting clears the clipboard after 30 seconds. Sort them into your own encrypted folders, one password in as many as you like: ⌥←/⌥→ switch, ⌥1…⌥9 or drag-and-drop file a password, new ones go into the folder you pick (Settings → Passwords → Folders). Extra local storage, not a replacement for your password manager: it is never synced or backed up
 - **Favorites System**: Keep frequently-used items; favorites are never auto-deleted. Reorder them with ⌥E in the Quick Picker
+- **Show in List**: Found it with the search? ⌥S in the Quick Picker drops the search and shows the item among what was copied around it
 - **Item Titles**: Name any item (⌥E in the Quick Picker) so items that start the same way are easy to tell apart
 - **Categories**: The Quick Picker sorts items into chips: links, emails, phone numbers, addresses, dates, code, JSON, file paths, languages, text/QR codes/faces/transparency in images (Apple Vision, and the text in images is searchable), your own regex rules and groups of source apps. ⌥←/⌥→ switch chips (⇧ for several); `is:link`, `app:Safari` and `lang:uk` work in the search field. Icons, colors, order, on/off and your own regex for the built-ins in Settings → Categories; detection runs on your Mac
 - **Pinned Windows**: Pin any item to the screen as a floating, always-on-top window (⌃⌥P pins the latest item)
@@ -143,16 +145,41 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 - Filter the Quick Picker by what an item is or where it came from: pick a chip (⌥←/⌥→) or type `is:code`, `app:Telegram`, `lang:en` in the search field
 - Pause monitoring temporarily when working with sensitive data (v1.3.0+)
 
+## What is protected, and how
+
+- **On your Mac only.** No account, sync or analytics; the app goes online only to check for its own updates.
+- **Copies marked as confidential aren't saved**, unless you turn that on in Settings → Excluded Apps. Password managers mark what they copy (`org.nspasteboard.ConcealedType`); the app skips it, and what is marked as temporary. The mark is voluntary, so also exclude such apps: exclusion goes by the app in front, and can't recognize one that copies from the background.
+- **The history isn't encrypted by the app.** It is a database only your user account can open. FileVault protects it while the Mac is off or locked out; other programs running as you can read it. Deleting an item, or moving it to Passwords, removes it from the history but doesn't wipe the disk or your backups.
+- **Passwords are encrypted** (AES-256), with the key in your Keychain. By default Touch ID is asked by the app before it uses the key; the key itself isn't bound to your fingerprint. With "Require a Password" the key is also encrypted with your password, which nothing but the password opens: choose that for stronger protection.
+- **A pasted password** leaves the clipboard after 30 seconds (your choice), and always when Passwords locks or the app quits. Until then any program can read the clipboard.
+- **Releases** aren't signed with a paid Apple certificate or sandboxed. They use Apple's hardened runtime, and every update must carry the developer's signature.
+
 ## Requirements
 
 - macOS 15.0+
 - Xcode 26+ (for building from source: the project uses an Icon Composer app icon and macOS 26 APIs behind availability checks)
 
+## Paste permission
+
+The app asks macOS for one thing: to send ⌘V (or type the text) to the app you paste into. History, hotkeys and copying work without it: press ⌘V yourself. Settings → Permissions shows the status and these steps.
+
+**macOS 27.3 and later**
+
+1. Open System Settings → Privacy & Security → System & App Protection Override
+2. Click **+** and pick StoneClipboarder under *Recently Requested*, or *Choose App…* → Applications
+3. Click **Choose Apps**, add the apps you paste into and set each to **Always** (with *Ask First* macOS may drop the paste without asking). Pasting into an app that isn't on the list does nothing; add it later with ⓘ
+
+To paste into every app without a list, click **Override System Protections** instead and confirm the warnings. That is the wider access: macOS then lets the app control the whole Mac.
+
+**Earlier versions**: turn on StoneClipboarder in System Settings → Privacy & Security → Accessibility.
+
+Already listed, but pasting stopped after an update? Remove the app with **−** and add it again.
+
 ## Building
 
 1. Open `StoneClipboarderTool.xcodeproj` in Xcode
 2. Build and run the project
-3. Grant Accessibility permission when asked (needed to paste into other apps)
+3. Allow pasting when asked, see [Paste permission](#paste-permission)
 
 The app uses SwiftUI and SwiftData for a modern, native macOS experience.
 

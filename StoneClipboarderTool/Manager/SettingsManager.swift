@@ -156,6 +156,42 @@ final class SettingsManager: ObservableObject {
         }
     }
 
+    /// Save copies their app marked as confidential (a password manager's)
+    /// to the history. Off unless the user asks for it: the history isn't
+    /// encrypted.
+    @Published var saveConfidentialCopies: Bool {
+        didSet {
+            defaults.set(saveConfidentialCopies, forKey: "saveConfidentialCopies")
+        }
+    }
+
+    static let maxCopySizeChoicesMB = [10, 25, 50, 100, 250, 500]
+    static let defaultMaxCopySizeMB = 100
+
+    /// Copies above this aren't saved. A copy is held in memory whole while
+    /// it is saved, so there is no "unlimited".
+    @Published var maxCopySizeMB: Int {
+        didSet {
+            defaults.set(maxCopySizeMB, forKey: "maxCopySizeMB")
+        }
+    }
+
+    private static func validCopySize(_ stored: Int?) -> Int {
+        guard let stored, stored > 0 else { return defaultMaxCopySizeMB }
+        return min(stored, maxCopySizeChoicesMB.last ?? defaultMaxCopySizeMB)
+    }
+
+    /// The Quick Picker says when the latest copy wasn't saved, and why.
+    @Published var showSkippedCopyNotice: Bool {
+        didSet {
+            defaults.set(showSkippedCopyNotice, forKey: "showSkippedCopyNotice")
+        }
+    }
+
+    /// A `SettingsSearchIndex` entry an open or opening Settings window has
+    /// to show next (`SettingsWindow.open(at:)`). Not stored.
+    @Published var requestedSettingsEntry: String?
+
     @Published var lastPauseDuration: Int {
         didSet {
             defaults.set(lastPauseDuration, forKey: "lastPauseDuration")
@@ -426,6 +462,18 @@ final class SettingsManager: ObservableObject {
         didSet { defaults.set(vaultRemoveHistoryCopies, forKey: "vaultRemoveHistoryCopies") }
     }
 
+    /// The folder the Passwords tab opens in. The folders themselves are
+    /// sealed in the vault; only this choice is stored here.
+    @Published var vaultStartFolder: VaultStartFolder {
+        didSet { defaults.set(vaultStartFolder.rawValue, forKey: "vaultStartFolder") }
+    }
+
+    /// A search on the Passwords tab looks in every folder, not only the
+    /// open ones.
+    @Published var vaultSearchAllFolders: Bool {
+        didSet { defaults.set(vaultSearchAllFolders, forKey: "vaultSearchAllFolders") }
+    }
+
     /// A hint saved by a 1.11 beta, which kept it here; returned once and
     /// removed. VaultManager moves it into the Keychain.
     func takeLegacyVaultPasswordHint() -> String? {
@@ -587,6 +635,9 @@ final class SettingsManager: ObservableObject {
         self.maxInactiveTime =
             defaults.object(forKey: "maxInactiveTime") as? Int ?? 30
         self.enableAppExclusion = defaults.object(forKey: "enableAppExclusion") as? Bool ?? false
+        self.saveConfidentialCopies = defaults.object(forKey: "saveConfidentialCopies") as? Bool ?? false
+        self.maxCopySizeMB = Self.validCopySize(defaults.object(forKey: "maxCopySizeMB") as? Int)
+        self.showSkippedCopyNotice = defaults.object(forKey: "showSkippedCopyNotice") as? Bool ?? true
         self.lastPauseDuration = defaults.object(forKey: "lastPauseDuration") as? Int ?? 300 // Default 5 minutes
         self.enableErrorFileLogging = defaults.bool(forKey: ErrorLogger.enableFileLoggingKey) // Default false
 
@@ -653,6 +704,9 @@ final class SettingsManager: ObservableObject {
             .flatMap(VaultPreviewMode.init(rawValue:))
             ?? (defaults.string(forKey: "quickLookMode") == QuickLookMode.custom.rawValue ? .custom : .quickLook)
         self.vaultRemoveHistoryCopies = defaults.object(forKey: "vaultRemoveHistoryCopies") as? Bool ?? true
+        self.vaultStartFolder = defaults.string(forKey: "vaultStartFolder")
+            .flatMap(VaultStartFolder.init(rawValue:)) ?? .all
+        self.vaultSearchAllFolders = defaults.object(forKey: "vaultSearchAllFolders") as? Bool ?? true
 
         // Migrate from old preferTextOverImage setting to new clipboardCaptureMode
         if let savedModeString = defaults.string(forKey: "clipboardCaptureMode"),

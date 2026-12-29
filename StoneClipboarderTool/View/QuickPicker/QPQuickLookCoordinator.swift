@@ -198,6 +198,11 @@ class QPQuickLookCoordinator: NSObject, QLPreviewPanelDataSource, QLPreviewPanel
         }
     }
 
+    /// Previews float one level above the Quick Picker (`.floating`). At the
+    /// same level the last window ordered front wins, so a click in the
+    /// picker, or the picker taking key back, put it over the preview.
+    static let previewLevel = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+
     /// Show or update the QLPreviewPanel.
     func showPreview() {
         guard previewURL != nil else { return }
@@ -214,6 +219,20 @@ class QPQuickLookCoordinator: NSObject, QLPreviewPanelDataSource, QLPreviewPanel
         }
 
         panel.reloadData()
+        raiseAbovePicker(panel)
+        // Quick Look may set its own level while it opens: once more after.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isPreviewVisible else { return }
+            self.raiseAbovePicker(panel)
+        }
+    }
+
+    private func raiseAbovePicker(_ panel: QLPreviewPanel) {
+        guard !panel.isInFullScreenMode else { return }
+        if panel.level.rawValue < Self.previewLevel.rawValue {
+            panel.level = Self.previewLevel
+        }
+        panel.orderFrontRegardless()
     }
 
     /// Hide the QLPreviewPanel if visible.

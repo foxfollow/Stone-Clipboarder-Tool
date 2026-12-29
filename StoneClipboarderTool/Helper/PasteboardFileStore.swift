@@ -43,6 +43,42 @@ enum PasteboardFileStore {
         }
     }
 
+    /// Decrypted files of pasted Passwords entries: apart from the history's,
+    /// so a launch can remove whatever a crash left here.
+    static var secretDirectory: URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("StoneClipboarderTool", isDirectory: true)
+            .appendingPathComponent("PasteboardSecrets", isDirectory: true)
+    }
+
+    /// Like `write`, but the folder and the file are the owner's only from
+    /// the moment they exist. Replaces any earlier one.
+    static func writeSecret(_ data: Data, fileName: String, root: URL = secretDirectory) throws -> URL {
+        let fileManager = FileManager.default
+        removeAll(root: root)
+        let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(
+            at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let url = folder.appendingPathComponent(safeFileName(fileName))
+        guard fileManager.createFile(atPath: url.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
+            removeAll(root: root)
+            throw CocoaError(.fileWriteUnknown)
+        }
+        return url
+    }
+
+    /// Removes the files of earlier copies except the one `url` is in.
+    static func removeLeftovers(keeping url: URL?, root: URL = directory) {
+        let fileManager = FileManager.default
+        // By the folder's UUID: the temp folder's path has two spellings
+        // (/var and /private/var).
+        let kept = url?.deletingLastPathComponent().lastPathComponent
+        let folders = (try? fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        for folder in folders where folder.lastPathComponent != kept {
+            try? fileManager.removeItem(at: folder)
+        }
+    }
+
     static func removeAll(root: URL = directory) {
         try? FileManager.default.removeItem(at: root)
     }

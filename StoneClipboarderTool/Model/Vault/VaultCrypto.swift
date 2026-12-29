@@ -43,18 +43,42 @@ enum VaultCrypto {
     }
 
     static func seal(_ payload: VaultPayload, with key: SymmetricKey) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .secondsSince1970
-        let plaintext = try encoder.encode(payload)
-        let header = header()
-        let box = try AES.GCM.seal(plaintext, using: key, authenticating: header + associatedData(for: payload.id))
-        guard let combined = box.combined else { throw Failure.cannotOpen }
-        return header + combined
+        try seal(payload, associatedData: associatedData(for: payload.id), with: key)
     }
 
     /// Opens a file written by `seal`. `id` is the entry the file is stored
     /// as; a file sealed for another id doesn't open.
     static func open(_ data: Data, id: UUID, with key: SymmetricKey) throws -> VaultPayload {
+        let payload = try open(VaultPayload.self, from: data, associatedData: associatedData(for: id), with: key)
+        guard payload.id == id else { throw Failure.cannotOpen }
+        return payload
+    }
+
+    /// The folder list (`folders.sctv`): same format, its own associated
+    /// data, so an entry file can't stand in for it or the other way round.
+    static func seal(_ index: VaultFolderIndex, with key: SymmetricKey) throws -> Data {
+        try seal(index, associatedData: foldersAssociatedData, with: key)
+    }
+
+    static func openFolders(_ data: Data, with key: SymmetricKey) throws -> VaultFolderIndex {
+        try open(VaultFolderIndex.self, from: data, associatedData: foldersAssociatedData, with: key)
+    }
+
+    private static func seal<Value: Encodable>(
+        _ value: Value, associatedData: Data, with key: SymmetricKey
+    ) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        let plaintext = try encoder.encode(value)
+        let header = header()
+        let box = try AES.GCM.seal(plaintext, using: key, authenticating: header + associatedData)
+        guard let combined = box.combined else { throw Failure.cannotOpen }
+        return header + combined
+    }
+
+    private static func open<Value: Decodable>(
+        _ type: Value.Type, from data: Data, associatedData: Data, with key: SymmetricKey
+    ) throws -> Value {
         let headerLength = magic.count + 1
         guard data.count > headerLength, data.prefix(magic.count) == magic else { throw Failure.notAVaultFile }
         let fileVersion = data[data.startIndex + magic.count]
@@ -64,16 +88,14 @@ enum VaultCrypto {
         let plaintext: Data
         do {
             let box = try AES.GCM.SealedBox(combined: data.dropFirst(headerLength))
-            plaintext = try AES.GCM.open(box, using: key, authenticating: header + associatedData(for: id))
+            plaintext = try AES.GCM.open(box, using: key, authenticating: header + associatedData)
         } catch {
             throw Failure.cannotOpen
         }
 
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        let payload = try decoder.decode(VaultPayload.self, from: plaintext)
-        guard payload.id == id else { throw Failure.cannotOpen }
-        return payload
+        return try decoder.decode(Value.self, from: plaintext)
     }
 
     private static func header() -> Data {
@@ -83,4 +105,7 @@ enum VaultCrypto {
     private static func associatedData(for id: UUID) -> Data {
         Data(id.uuidString.utf8)
     }
+
+    /// Never a UUID string, so it can't match an entry's.
+    private static let foldersAssociatedData = Data("folders".utf8)
 }

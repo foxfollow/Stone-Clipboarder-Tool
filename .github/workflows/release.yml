@@ -28,6 +28,11 @@ on:
 permissions:
   contents: write
 
+# Two runs at once would both commit the appcast and publish.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 env:
   APP_NAME: StoneClipboarderTool
   SCHEME: StoneClipboarderTool
@@ -46,9 +51,20 @@ jobs:
       # =========================================================================
 
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0 # Full history for version detection
+
+      # Releases are cut from main only ("Merge, then push the tag"): a tag
+      # or a manual run on another branch would sign and publish code nobody
+      # merged.
+      - name: Check that the commit is on main
+        run: |
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "❌ ERROR: $GITHUB_REF ($(git rev-parse --short HEAD)) is not on main"
+            exit 1
+          fi
 
       - name: Determine version
         id: version
@@ -120,9 +136,16 @@ jobs:
         # sign_update reads the private key: keep the checksum pinned and
         # update both values together (same version as Package.resolved).
         env:
-          SPARKLE_VERSION: "2.9.3"
-          SPARKLE_SHA256: "74a07da821f92b79310009954c0e15f350173374a3abe39095b4fc5096916be6"
+          SPARKLE_VERSION: "2.11.1"
+          SPARKLE_SHA256: "d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98"
         run: |
+          RESOLVED=$(jq -r '.pins[] | select(.identity == "sparkle") | .state.version' \
+            "$PROJECT/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
+          if [[ "$RESOLVED" != "$SPARKLE_VERSION" ]]; then
+            echo "❌ ERROR: Package.resolved has Sparkle $RESOLVED, this step signs with $SPARKLE_VERSION"
+            exit 1
+          fi
+
           echo "📥 Downloading Sparkle $SPARKLE_VERSION..."
           SPARKLE_DIR="$RUNNER_TEMP/sparkle"
           ARCHIVE="$RUNNER_TEMP/Sparkle-$SPARKLE_VERSION.tar.xz"
@@ -170,6 +193,7 @@ jobs:
             -scheme "${{ env.SCHEME }}" \
             -configuration Release \
             -derivedDataPath build/DerivedData \
+            -onlyUsePackageVersionsFromResolvedFile \
             -destination "platform=macOS" \
             MACOSX_DEPLOYMENT_TARGET=15.0 \
             ONLY_ACTIVE_ARCH=NO \
@@ -262,19 +286,10 @@ jobs:
 
       - name: Re-sign app with ad-hoc signature
         run: |
-          echo "🔐 Applying ad-hoc signature..."
-
-          # Remove any existing signature
-          codesign --remove-signature "${{ env.APP_PATH }}" 2>/dev/null || true
-
-          # Sign with ad-hoc signature (-)
-          # This creates a valid signature structure without Developer ID
-          codesign --force --deep --sign - "${{ env.APP_PATH }}"
-
-          # Verify
-          echo ""
-          echo "✅ Signature applied:"
-          codesign -dvv "${{ env.APP_PATH }}" 2>&1
+          # Hardened runtime, one entitlement, no sandbox; fails when the
+          # result differs.
+          scripts/sign-adhoc.sh "$APP_PATH"
+          codesign -dvv "$APP_PATH" 2>&1
 
       # =========================================================================
       # PACKAGE
@@ -344,9 +359,17 @@ jobs:
           ZIP_NAME="${{ env.APP_NAME }}.zip"
           ditto -c -k --sequesterRsrc --keepParent "${{ env.APP_NAME }}.app" "$ZIP_NAME"
 
-          # Verify ZIP
+          # Verify ZIP, and that the app in it still has its signature
           echo "📦 Verifying ZIP archive..."
           unzip -t "$ZIP_NAME" > /dev/null
+          CHECK_DIR=$(mktemp -d)
+          ditto -x -k "$ZIP_NAME" "$CHECK_DIR"
+          codesign --verify --deep --strict "$CHECK_DIR/${{ env.APP_NAME }}.app"
+          SIGNATURE_INFO=$(codesign -dv "$CHECK_DIR/${{ env.APP_NAME }}.app" 2>&1)
+          if [[ "$SIGNATURE_INFO" != *flags=*runtime* ]]; then
+            echo "❌ ERROR: the app in the ZIP has no hardened runtime"
+            exit 1
+          fi
 
           # Get file size
           SIZE=$(stat -f%z "$ZIP_NAME")
@@ -362,19 +385,9 @@ jobs:
         run: |
           cd release
 
-          # Write private key to temp file
-          KEY_FILE=$(mktemp)
-          echo "$SPARKLE_PRIVATE_KEY" > "$KEY_FILE"
-
-          # Sign the ZIP
+          # The key goes in through stdin and is never written to disk.
           echo "🔏 Signing ZIP with Sparkle EdDSA..."
-          SIGN_OUTPUT=$("${{ env.SIGN_UPDATE }}" --ed-key-file "$KEY_FILE" "${{ env.APP_NAME }}.zip" 2>&1)
-          SIGN_STATUS=$?
-
-          # Securely delete key file
-          rm -f "$KEY_FILE"
-
-          if [[ $SIGN_STATUS -ne 0 ]]; then
+          if ! SIGN_OUTPUT=$(echo "$SPARKLE_PRIVATE_KEY" | "$SIGN_UPDATE" --ed-key-file - "$APP_NAME.zip" 2>&1); then
             echo "❌ ERROR: Sparkle signing failed"
             echo "$SIGN_OUTPUT"
             exit 1
@@ -572,7 +585,7 @@ jobs:
       # =========================================================================
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: v${{ env.VERSION }}
           name: "${{ env.APP_NAME }} v${{ env.VERSION }}"

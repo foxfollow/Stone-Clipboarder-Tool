@@ -12,6 +12,10 @@ import SwiftData
 
 @MainActor
 class HotkeyManager: ObservableObject {
+    /// "SCBT". Registration and the event handler must use the same value:
+    /// the handler passes every other signature on.
+    nonisolated static let signature: OSType = 0x5343_4254
+
     @Published var hotkeyConfigs: [HotkeyConfig] = []
 
     nonisolated(unsafe) private var registeredHotkeys: [UInt32: EventHotKeyRef] = [:]
@@ -86,10 +90,12 @@ class HotkeyManager: ObservableObject {
                 &hotkeyID
             )
 
-            if status == noErr {
-                Task { @MainActor in
-                    manager.handleHotkeyPressed(hotkeyID.id)
-                }
+            // Other signatures belong to TransientHotkey.
+            guard status == noErr, hotkeyID.signature == HotkeyManager.signature else {
+                return OSStatus(eventNotHandledErr)
+            }
+            Task { @MainActor in
+                manager.handleHotkeyPressed(hotkeyID.id)
             }
 
             return noErr
@@ -296,16 +302,13 @@ class HotkeyManager: ObservableObject {
             }
         }
 
-        let keyCode = UInt32(shortcut.keyCode)
-        let modifierFlags = shortcut.carbonModifiers
-        let hotkeyID = generateHotkeyID(keyCode: keyCode, modifiers: modifierFlags)
+        let eventHotkeyID = Self.eventHotkeyID(for: shortcut)
+        let hotkeyID = eventHotkeyID.id
         var eventHotKeyRef: EventHotKeyRef?
 
-        let eventHotkeyID = EventHotKeyID(signature: OSType(fourCharCodeFrom("SCBT")), id: hotkeyID)
-
         let status = RegisterEventHotKey(
-            keyCode,
-            modifierFlags,
+            UInt32(shortcut.keyCode),
+            shortcut.carbonModifiers,
             eventHotkeyID,
             GetApplicationEventTarget(),
             0,
@@ -330,8 +333,9 @@ class HotkeyManager: ObservableObject {
         hotkeyActions.removeAll()
     }
 
-    private func generateHotkeyID(keyCode: UInt32, modifiers: UInt32) -> UInt32 {
-        return (modifiers << 16) | keyCode
+    /// What a shortcut is registered with, and what its presses carry.
+    nonisolated static func eventHotkeyID(for shortcut: HotkeyShortcut) -> EventHotKeyID {
+        EventHotKeyID(signature: signature, id: (shortcut.carbonModifiers << 16) | UInt32(shortcut.keyCode))
     }
 
     // MARK: - Actions
@@ -397,23 +401,6 @@ class HotkeyManager: ObservableObject {
         PasteSimulator.paste { [weak cbViewModel] in
             guard item.isAlive, let cbViewModel else { return false }
             return cbViewModel.copyAndUpdateItem(item)
-        }
-    }
-
-    // MARK: - Helper Methods
-
-    private func fourCharCodeFrom(_ string: String) -> FourCharCode {
-        guard !string.isEmpty else {
-            return OSType(0x5343_4254)
-        }
-
-        let utf8 = string.utf8
-        var bytes = Array(utf8.prefix(4))
-        while bytes.count < 4 {
-            bytes.append(0)
-        }
-        return bytes.withUnsafeBytes { ptr in
-            ptr.load(as: FourCharCode.self)
         }
     }
 }

@@ -290,7 +290,8 @@ class QPCustomPreviewManager {
             defer: false
         )
         panel.isFloatingPanel = true
-        panel.level = .floating
+        // Above the picker, which is .floating too (see previewLevel).
+        panel.level = QPQuickLookCoordinator.previewLevel
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false

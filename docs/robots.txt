@@ -10,3 +10,6 @@ Sitemap: https://foxfollow.github.io/Stone-Clipboarder-Tool/sitemap.xml
 # Disallow internal/technical files
 Disallow: /appcast.xml
 Disallow: /appcast.xml.example
+
+# Draft redesign mockup, not a real page
+Disallow: /mockup/

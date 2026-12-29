@@ -20,8 +20,7 @@ final class ClipboardManager: ObservableObject {
     /// front at the time.
     var onClipboardChange: ((ClipboardContent, CaptureSource?) -> Void)?
     weak var settingsManager: SettingsManager?
-    var modelContext: ModelContext?
-    /// Separate context for ExcludedApp queries — lives in the settings container
+    /// For ExcludedApp queries: the settings container's context.
     private var settingsModelContext: ModelContext?
 
     // Pause timer properties
@@ -29,15 +28,34 @@ final class ClipboardManager: ObservableObject {
     @Published var pauseEndDate: Date?
     private var pauseTimer: Timer?
 
+    /// Which apps were in front since the last poll, for app exclusion.
+    private var frontApps = FrontAppTrail()
+    nonisolated(unsafe) private var frontAppObserver: NSObjectProtocol?
+    /// App exclusion is on, but its list can't be read: nothing is captured.
+    @Published private(set) var exclusionListUnreadable = false
+
+    /// The latest copy, if it wasn't saved: shown in the Quick Picker until
+    /// a later one is saved or the user closes the notice.
+    @Published private(set) var skippedCopy: SkippedCopy?
+
+    /// Where a pasted Passwords file is decrypted to.
+    private let secretFiles: URL
+    /// Copied files are read one after another, so a run of large ones
+    /// doesn't pile up in memory.
+    private var fileCapture: Task<Void, Never>?
+
     /// Tests pass a pasteboard of their own (`NSPasteboard(name:)`), never
-    /// the general one.
-    init(pasteboard: NSPasteboard = .general) {
+    /// the general one, and a folder of their own.
+    init(pasteboard: NSPasteboard = .general, secretFiles: URL = PasteboardFileStore.secretDirectory) {
         self.pasteboard = pasteboard
+        self.secretFiles = secretFiles
         lastChangeCount = pasteboard.changeCount
     }
 
-    func setModelContext(_ context: ModelContext) {
-        self.modelContext = context
+    deinit {
+        if let frontAppObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(frontAppObserver)
+        }
     }
 
     func setSettingsModelContext(_ context: ModelContext) {
@@ -52,26 +70,42 @@ final class ClipboardManager: ObservableObject {
         return CaptureSource(bundleID: bundleID, name: name)
     }
 
-    private func isAppExcluded(_ bundleIdentifier: String) -> Bool {
-        guard let context = settingsModelContext ?? modelContext else { return false }
-        guard settingsManager?.enableAppExclusion == true else { return false }
-
-        let descriptor = FetchDescriptor<ExcludedApp>(
-            predicate: #Predicate { app in
-                app.bundleIdentifier == bundleIdentifier
-            }
-        )
-
-        do {
-            let excludedApps = try context.fetch(descriptor)
-            return !excludedApps.isEmpty
-        } catch {
-            ErrorLogger.shared.log("Failed to fetch excluded apps", category: "SwiftData", error: error)
+    /// Whether a copy made while one of `apps` was in front must not be
+    /// saved. With exclusion on and a list that can't be read, every copy
+    /// counts as excluded: a password in the history is worse than a copy
+    /// missing from it.
+    func isExcluded(_ apps: Set<String>) -> Bool {
+        guard settingsManager?.enableAppExclusion == true else {
+            if exclusionListUnreadable { exclusionListUnreadable = false }
             return false
         }
+        do {
+            guard let context = settingsModelContext else { throw ExclusionFailure.noStore }
+            let excluded = try context.fetch(FetchDescriptor<ExcludedApp>())
+            if exclusionListUnreadable { exclusionListUnreadable = false }
+            return excluded.contains { apps.contains($0.bundleIdentifier) }
+        } catch {
+            ErrorLogger.shared.log("Can't read the excluded apps; not saving copies", category: "SwiftData", error: error)
+            if !exclusionListUnreadable { exclusionListUnreadable = true }
+            return true
+        }
     }
-    
+
+    private enum ExclusionFailure: Error {
+        case noStore
+    }
+
     func startMonitoring() {
+        frontApps.activated(NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        if frontAppObserver == nil {
+            frontAppObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+            ) { [weak self] notification in
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                let bundleID = app?.bundleIdentifier
+                MainActor.assumeIsolated { self?.frontApps.activated(bundleID) }
+            }
+        }
         // Scheduled on the main run loop, so the block runs on the main actor.
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkClipboard() }
@@ -109,15 +143,65 @@ final class ClipboardManager: ObservableObject {
         }
     }
 
-    /// Files above this size are skipped, checked before anything is read.
-    nonisolated static let maxFileSize = 100 * 1024 * 1024
+    /// Copies above this many bytes aren't saved. Files are checked before
+    /// anything is read.
+    private var sizeLimit: Int {
+        (settingsManager?.maxCopySizeMB ?? SettingsManager.defaultMaxCopySizeMB) * 1024 * 1024
+    }
+
+    /// Text and image bytes of a copy; its formatting has a limit of its
+    /// own (`RichText`).
+    nonisolated static func size(of content: ClipboardContent) -> Int {
+        switch content {
+        case .text(let text, _): return text.utf8.count
+        case .image(let data), .file(_, _, let data): return data.count
+        case .combined(let text, let data, _): return text.utf8.count + data.count
+        }
+    }
+
+    private func noteSkipped(_ reason: SkippedCopy.Reason) {
+        skippedCopy = SkippedCopy(reason: reason, date: Date())
+    }
+
+    /// The notice's close button, and once its setting was opened.
+    func dismissSkippedCopy() {
+        skippedCopy = nil
+    }
+
+    /// Notes a copy refused by `mayCapture`. One from this app's Passwords
+    /// is no news.
+    private func noteRefused(_ types: [NSPasteboard.PasteboardType]) {
+        if types.contains(where: Self.concealedTypes.contains), !types.contains(Self.ownSecretType) {
+            noteSkipped(.confidential)
+        }
+    }
+
+    /// Whether a copy with these types may be saved. The one rule for the
+    /// poll and for Save Clipboard to History (`onRequest`):
+    /// - from this app's Passwords: never;
+    /// - marked as concealed by its app (a password): only with
+    ///   `savesConfidential` (the setting, off by default);
+    /// - marked as transient only: when the user asks for it.
+    nonisolated static func mayCapture(
+        _ types: [NSPasteboard.PasteboardType], onRequest: Bool, savesConfidential: Bool = false
+    ) -> Bool {
+        if types.contains(ownSecretType) { return false }
+        // Password managers often add the transient mark too: the setting
+        // covers both then.
+        if types.contains(where: concealedTypes.contains) { return savesConfidential }
+        return onRequest || !types.contains(where: transientTypes.contains)
+    }
+
+    private var savesConfidential: Bool { settingsManager?.saveConfidentialCopies ?? false }
 
     /// Runs every 0.5 s: must stay cheap until changeCount differs.
     /// Internal for tests.
     func checkClipboard() {
-        guard pasteboard.changeCount != lastChangeCount else { return }
+        var recentApps = frontApps.take()
+        let changeCount = pasteboard.changeCount
+        guard changeCount != lastChangeCount else { return }
 
-        lastChangeCount = pasteboard.changeCount
+        lastChangeCount = changeCount
         pasteboardChangedAfterSecret()
 
         // Check if monitoring is paused
@@ -125,9 +209,12 @@ final class ClipboardManager: ObservableObject {
             return
         }
 
-        // Check if the active app is excluded
+        // The copy was made some time since the last poll: skip it if any app
+        // in front since then is excluded, not only the one there now.
         let activeApp = NSWorkspace.shared.frontmostApplication
-        if let bundleId = activeApp?.bundleIdentifier, isAppExcluded(bundleId) {
+        if let bundleID = activeApp?.bundleIdentifier { recentApps.insert(bundleID) }
+        if isExcluded(recentApps) {
+            if exclusionListUnreadable { noteSkipped(.exclusionListUnreadable) }
             return
         }
         let source = captureSource(of: activeApp)
@@ -135,7 +222,12 @@ final class ClipboardManager: ObservableObject {
         // Files first, so a copied file isn't also captured as its path text.
         // Read the text once; only probe for an image (no decoding) and for
         // RTF and formatting (types only) here.
-        let (fileURL, string, hasRTF, hasImage, hasFormatting) = Self.withPasteboardLock {
+        // The types come first: a password's data isn't read at all.
+        let savesConfidential = savesConfidential
+        var types: [NSPasteboard.PasteboardType] = []
+        let contents: (URL?, String?, Bool, Bool, Bool)? = Self.withPasteboardLock {
+            types = pasteboard.types ?? []
+            guard Self.mayCapture(types, onRequest: false, savesConfidential: savesConfidential) else { return nil }
             let fileURL = (pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])?.first.flatMap {
                 $0.isFileURL ? $0 : nil
             }
@@ -144,6 +236,13 @@ final class ClipboardManager: ObservableObject {
                     pasteboard.availableType(from: [.rtf, .rtfd]) != nil,
                     NSImage.canInit(with: pasteboard),
                     pasteboard.availableType(from: [.rtf, .rtfd, .html]) != nil)
+        }
+        // Another app wrote in between: the types checked aren't this data's.
+        // The next poll takes the new copy.
+        guard pasteboard.changeCount == changeCount else { return }
+        guard let (fileURL, string, hasRTF, hasImage, hasFormatting) = contents else {
+            noteRefused(types)
+            return
         }
         if let fileURL {
             captureFile(at: fileURL, source: source)
@@ -159,13 +258,12 @@ final class ClipboardManager: ObservableObject {
         let capturesText = kinds.contains(.text) || kinds.contains(.combined)
         guard capturesText, keepsFormatting ? hasFormatting : (string == nil && hasRTF) else {
             deliverCapture(Self.captureKinds(kinds, mode: captureMode, text: string, hasImage: hasImage),
-                           text: string, rich: nil, source: source)
+                           text: string, rich: nil, changeCount: changeCount, source: source)
             return
         }
 
         // Excel, Numbers and Word make the formatting of a large copy on
         // demand, tens of MB of it: read it off the main thread.
-        let changeCount = pasteboard.changeCount
         // A name of its own: an earlier closure in this method reads the
         // property, and older compilers refuse a local declared after it.
         nonisolated(unsafe) let backgroundPasteboard = pasteboard
@@ -186,21 +284,23 @@ final class ClipboardManager: ObservableObject {
         _ kinds: [CaptureKind], text: String?, rich: RichText?, changeCount: Int, source: CaptureSource?
     ) {
         guard pasteboard.changeCount == changeCount else { return }
-        deliverCapture(kinds, text: text, rich: rich, source: source)
+        deliverCapture(kinds, text: text, rich: rich, changeCount: changeCount, source: source)
     }
 
-    private func deliverCapture(_ kinds: [CaptureKind], text: String?, rich: RichText?, source: CaptureSource?) {
+    private func deliverCapture(
+        _ kinds: [CaptureKind], text: String?, rich: RichText?, changeCount: Int, source: CaptureSource?
+    ) {
         for kind in kinds {
             switch kind {
             case .text:
-                if let text { onClipboardChange?(.text(text, rich), source) }
+                if let text { deliver(.text(text, rich), source: source) }
             case .image:
-                if let data = pasteboardImageData() { onClipboardChange?(.image(data), source) }
+                if let data = pasteboardImageData(ofChange: changeCount) { deliver(.image(data), source: source) }
             case .combined:
-                if let text, let data = pasteboardImageData() {
-                    onClipboardChange?(.combined(text, data, rich), source)
+                if let text, let data = pasteboardImageData(ofChange: changeCount) {
+                    deliver(.combined(text, data, rich), source: source)
                 } else if let text {
-                    onClipboardChange?(.text(text, rich), source)
+                    deliver(.text(text, rich), source: source)
                 }
             }
         }
@@ -235,9 +335,13 @@ final class ClipboardManager: ObservableObject {
     /// whatever NSImage can read (PDF, JPEG, …) re-encoded as TIFF. Keeping
     /// the original encoding stores a Retina screenshot in a few MB instead of
     /// an uncompressed TIFF many times that size, and identical copies stay
-    /// byte-identical for deduplication.
-    private func pasteboardImageData() -> Data? {
-        Self.withPasteboardLock { Self.imageData(on: pasteboard) }
+    /// byte-identical for deduplication. nil when something else was copied
+    /// meanwhile.
+    private func pasteboardImageData(ofChange changeCount: Int) -> Data? {
+        Self.withPasteboardLock {
+            let data = Self.imageData(on: pasteboard)
+            return pasteboard.changeCount == changeCount ? data : nil
+        }
     }
 
     private nonisolated static func imageData(on pasteboard: NSPasteboard) -> Data? {
@@ -289,17 +393,25 @@ final class ClipboardManager: ObservableObject {
         let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
         // Folders, packages (.app) and unreachable URLs have no single blob to store.
         guard values?.isRegularFile == true else { return }
-        if let size = values?.fileSize, size > Self.maxFileSize {
+        let limit = sizeLimit
+        if let size = values?.fileSize, size > limit {
             ErrorLogger.shared.debug("Skipped copied file over the size limit (\(size) bytes)", category: "Clipboard")
+            noteSkipped(.tooLarge(size: size, limit: limit))
             return
         }
 
         let uti = UTType(filenameExtension: fileURL.pathExtension)?.identifier ?? "public.data"
-        // Up to 100 MB: read off the main thread (this runs from the poll
+        // Can be hundreds of MB: read off the main thread (this runs from the poll
         // timer), then hand the item over on the main actor.
-        Task.detached(priority: .userInitiated) { [weak self] in
+        let earlier = fileCapture
+        fileCapture = Task.detached(priority: .userInitiated) { [weak self] in
+            await earlier?.value
             do {
-                let data = try Data(contentsOf: fileURL)
+                guard let data = try Self.readFile(at: fileURL, limit: limit) else {
+                    ErrorLogger.shared.debug("Skipped copied file that grew over the size limit", category: "Clipboard")
+                    await self?.noteSkipped(.tooLarge(size: nil, limit: limit))
+                    return
+                }
                 await self?.deliver(.file(url, uti, data), source: source)
             } catch {
                 ErrorLogger.shared.log("Failed to read copied file", category: "Clipboard", error: error)
@@ -307,8 +419,32 @@ final class ClipboardManager: ObservableObject {
         }
     }
 
-    private func deliver(_ content: ClipboardContent, source: CaptureSource?) {
+    /// The file's bytes, or nil when it holds more than `limit`: it may have
+    /// grown since its size was checked.
+    nonisolated static func readFile(at url: URL, limit: Int) throws -> Data? {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var data = Data()
+        while data.count <= limit {
+            guard let chunk = try handle.read(upToCount: min(4 * 1024 * 1024, limit + 1 - data.count)),
+                  !chunk.isEmpty else { return data }
+            data.append(chunk)
+        }
+        return nil
+    }
+
+    /// Hands a copy to the history, unless it is over the size limit.
+    @discardableResult
+    private func deliver(_ content: ClipboardContent, source: CaptureSource?) -> Bool {
+        let size = Self.size(of: content), limit = sizeLimit
+        guard size <= limit else {
+            ErrorLogger.shared.debug("Skipped a copy over the size limit (\(size) bytes)", category: "Clipboard")
+            noteSkipped(.tooLarge(size: size, limit: limit))
+            return false
+        }
+        if skippedCopy != nil { skippedCopy = nil }
         onClipboardChange?(content, source)
+        return true
     }
 
     // MARK: - Save on request
@@ -322,13 +458,15 @@ final class ClipboardManager: ObservableObject {
     /// hotkey): also while capture is paused, from an excluded app, or
     /// content from another device that the poll left alone. Everything is
     /// read off the main thread, since Universal Clipboard content is
-    /// fetched from the phone on that read. A password manager's or our own
-    /// concealed copy is never saved. `completion` says whether anything
-    /// was handed to the history.
+    /// fetched from the phone on that read. `mayCapture` still applies: a
+    /// password manager's copy isn't saved by default, one from Passwords never.
+    /// `completion` says whether anything was handed to the history.
     func captureCurrentClipboard(completion: @escaping @MainActor (Bool) -> Void = { _ in }) {
         let pasteboard = pasteboard
         let types = Self.withPasteboardLock { pasteboard.types ?? [] }
-        guard !types.isEmpty, !types.contains(Self.concealedType) else {
+        guard !types.isEmpty,
+              Self.mayCapture(types, onRequest: true, savesConfidential: savesConfidential) else {
+            noteRefused(types)
             completion(false)
             return
         }
@@ -342,54 +480,72 @@ final class ClipboardManager: ObservableObject {
         let source = isRemote ? nil : captureSource(of: NSWorkspace.shared.frontmostApplication)
         let mode = settingsManager?.clipboardCaptureMode ?? .textOnly
         let keepsFormatting = settingsManager?.keepTextFormatting ?? true
+        let limit = sizeLimit
         // The app's own write is local, and may be a promise only the main
         // thread answers: read it right here.
         if Self.holdsOwnWrite(pasteboard) {
-            let contents = Self.readContents(of: pasteboard, mode: mode, keepsFormatting: keepsFormatting)
+            let contents = Self.readContents(
+                of: pasteboard, mode: mode, keepsFormatting: keepsFormatting, sizeLimit: limit)
             finishRequestedCapture(contents, changeCount: changeCount, source: source, completion: completion)
             return
         }
         nonisolated(unsafe) let unsafePasteboard = pasteboard
         Task.detached(priority: .userInitiated) { [weak self] in
-            let contents = Self.readContents(of: unsafePasteboard, mode: mode, keepsFormatting: keepsFormatting)
+            let contents = Self.readContents(
+                of: unsafePasteboard, mode: mode, keepsFormatting: keepsFormatting, sizeLimit: limit)
             await self?.finishRequestedCapture(contents, changeCount: changeCount, source: source,
                                                completion: completion)
         }
     }
 
     private func finishRequestedCapture(
-        _ contents: [ClipboardContent], changeCount: Int, source: CaptureSource?,
+        _ contents: RequestedContents, changeCount: Int, source: CaptureSource?,
         completion: @MainActor (Bool) -> Void
     ) {
         // A copy made while the phone's data was on its way wins; the poll takes it.
-        guard pasteboard.changeCount == changeCount, !contents.isEmpty else {
+        guard pasteboard.changeCount == changeCount else {
             completion(false)
             return
         }
-        ErrorLogger.shared.debug("Saved the clipboard on request (\(contents.count) items)", category: "Clipboard")
-        contents.forEach { onClipboardChange?($0, source) }
-        completion(true)
+        if let size = contents.oversizedFile { noteSkipped(.tooLarge(size: size, limit: sizeLimit)) }
+        guard !contents.items.isEmpty else {
+            completion(false)
+            return
+        }
+        ErrorLogger.shared.debug("Saved the clipboard on request (\(contents.items.count) items)", category: "Clipboard")
+        let saved = contents.items.filter { deliver($0, source: source) }
+        completion(!saved.isEmpty)
+    }
+
+    /// What Save Clipboard to History read.
+    struct RequestedContents {
+        var items: [ClipboardContent] = []
+        /// The size of a copied file that wasn't read: over the limit.
+        var oversizedFile: Int?
     }
 
     /// Everything the capture rules take from `pasteboard`: a file (up to
-    /// `maxFileSize`), else text and/or an image by `mode`. Blocking: call
+    /// `sizeLimit` bytes), else text and/or an image by `mode`. Blocking: call
     /// off the main thread unless the app wrote it. Holds the pasteboard lock.
     nonisolated static func readContents(
-        of pasteboard: NSPasteboard, mode: ClipboardCaptureMode, keepsFormatting: Bool
-    ) -> [ClipboardContent] {
-        withPasteboardLock { lockedReadContents(of: pasteboard, mode: mode, keepsFormatting: keepsFormatting) }
+        of pasteboard: NSPasteboard, mode: ClipboardCaptureMode, keepsFormatting: Bool, sizeLimit: Int
+    ) -> RequestedContents {
+        withPasteboardLock {
+            lockedReadContents(of: pasteboard, mode: mode, keepsFormatting: keepsFormatting, sizeLimit: sizeLimit)
+        }
     }
 
     private nonisolated static func lockedReadContents(
-        of pasteboard: NSPasteboard, mode: ClipboardCaptureMode, keepsFormatting: Bool
-    ) -> [ClipboardContent] {
+        of pasteboard: NSPasteboard, mode: ClipboardCaptureMode, keepsFormatting: Bool, sizeLimit: Int
+    ) -> RequestedContents {
         if let url = (pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])?.first, url.isFileURL {
             let fileURL = url.resolvingSymlinksInPath()
             let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-            guard values?.isRegularFile == true, (values?.fileSize ?? 0) <= maxFileSize,
-                  let data = try? Data(contentsOf: fileURL) else { return [] }
+            guard values?.isRegularFile == true else { return RequestedContents() }
+            if let size = values?.fileSize, size > sizeLimit { return RequestedContents(oversizedFile: size) }
+            guard let data = try? readFile(at: fileURL, limit: sizeLimit) else { return RequestedContents() }
             let uti = UTType(filenameExtension: fileURL.pathExtension)?.identifier ?? "public.data"
-            return [.file(url, uti, data)]
+            return RequestedContents(items: [.file(url, uti, data)])
         }
 
         let string = pasteboard.string(forType: .string).flatMap { $0.isEmpty ? nil : $0 }
@@ -404,7 +560,7 @@ final class ClipboardManager: ObservableObject {
         let needsImage = kinds.contains(.image) || kinds.contains(.combined)
         let image = needsImage ? imageData(on: pasteboard) : nil
 
-        return kinds.compactMap { kind -> ClipboardContent? in
+        let items = kinds.compactMap { kind -> ClipboardContent? in
             switch kind {
             case .text: return text.map { .text($0, rich) }
             case .image: return image.map { .image($0) }
@@ -413,6 +569,7 @@ final class ClipboardManager: ObservableObject {
                 return text.map { .text($0, rich) }
             }
         }
+        return RequestedContents(items: items)
     }
 
     /// Puts text on the pasteboard, with its formatting when given.
@@ -618,8 +775,18 @@ final class ClipboardManager: ObservableObject {
 
     /// nspasteboard.org markers: other clipboard managers skip concealed and
     /// transient content instead of recording it.
-    static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
-    static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+    nonisolated static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+    nonisolated static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+    /// With the older markers nspasteboard.org lists.
+    nonisolated static let concealedTypes: Set<NSPasteboard.PasteboardType> = [
+        concealedType, NSPasteboard.PasteboardType("com.agilebits.onepassword"),
+    ]
+    nonisolated static let transientTypes: Set<NSPasteboard.PasteboardType> = [
+        transientType, NSPasteboard.PasteboardType("de.petermaurer.TransientPasteboardType"),
+    ]
+    /// Says the entry is from this app's Passwords, so the next launch can
+    /// clear one a crash left on the pasteboard.
+    nonisolated static let ownSecretType = NSPasteboard.PasteboardType("d3f0ld.StoneClipboarderTool.secret")
 
     /// The pending clear of a pasted password.
     private var secretClearWork: DispatchWorkItem?
@@ -627,7 +794,7 @@ final class ClipboardManager: ObservableObject {
     /// soon as the pasteboard holds something else, when it is cleared,
     /// and at quit — never left behind in $TMPDIR.
     private var secretFileFolder: URL?
-    /// `changeCount` of the last pasted Passwords entry.
+    /// `changeCount` of the last pasted Passwords entry, until it is cleared.
     private var secretChangeCount: Int?
 
     /// Puts a vault entry on the pasteboard, marked concealed and transient.
@@ -657,7 +824,7 @@ final class ClipboardManager: ObservableObject {
         case .file:
             guard let data = payload.fileData, let name = payload.fileName else { return false }
             do {
-                let url = try PasteboardFileStore.write(data, fileName: name)
+                let url = try PasteboardFileStore.writeSecret(data, fileName: name, root: secretFiles)
                 secretFileFolder = url.deletingLastPathComponent()
                 objects.append(url as NSURL)
             } catch {
@@ -671,9 +838,9 @@ final class ClipboardManager: ObservableObject {
         let written = Self.write(to: pasteboard) {
             pasteboard.clearContents()
             pasteboard.writeObjects(objects)
-            pasteboard.addTypes([Self.concealedType, Self.transientType], owner: nil)
-            pasteboard.setData(Data(), forType: Self.concealedType)
-            pasteboard.setData(Data(), forType: Self.transientType)
+            let markers = [Self.concealedType, Self.transientType, Self.ownSecretType]
+            pasteboard.addTypes(markers, owner: nil)
+            markers.forEach { pasteboard.setData(Data(), forType: $0) }
         }
         lastChangeCount = written
         secretChangeCount = written
@@ -690,10 +857,19 @@ final class ClipboardManager: ObservableObject {
         return true
     }
 
+    /// Takes a pasted entry back now: when Passwords locks and at quit,
+    /// whatever `vaultClipboardClearSeconds` says.
+    func clearSecret() {
+        secretClearWork?.cancel()
+        secretClearWork = nil
+        if let secretChangeCount { clearSecret(ifChangeCountIs: secretChangeCount) }
+    }
+
     /// Empties the pasteboard if nothing was copied since the password, and
     /// deletes its file either way.
     private func clearSecret(ifChangeCountIs written: Int) {
         secretClearWork = nil
+        secretChangeCount = nil
         if pasteboard.changeCount == written {
             let pasteboard = pasteboard
             lastChangeCount = Self.write(to: pasteboard) { pasteboard.clearContents() }
@@ -701,14 +877,26 @@ final class ClipboardManager: ObservableObject {
         removeSecretFile()
     }
 
-    /// Deletes the decrypted file of a pasted entry, if one is on disk.
-    /// `clearingPasteboard` (at quit) also empties the pasteboard when it
-    /// still points at that file.
-    func removeSecretFile(clearingPasteboard: Bool = false) {
-        if clearingPasteboard, secretFileFolder != nil, pasteboard.changeCount == secretChangeCount {
-            let pasteboard = pasteboard
+    /// At launch: removes what a crash or a force quit left of a pasted
+    /// entry, on the pasteboard and on disk. The temp file of a history item
+    /// still on the pasteboard stays, so it can be pasted.
+    func clearLeftovers(historyFiles: URL = PasteboardFileStore.directory) {
+        let pasteboard = pasteboard
+        let types = Self.withPasteboardLock { pasteboard.types ?? [] }
+        if types.contains(Self.ownSecretType) {
             lastChangeCount = Self.write(to: pasteboard) { pasteboard.clearContents() }
         }
+        PasteboardFileStore.removeAll(root: secretFiles)
+        // Another device's data isn't fetched just for this.
+        var current: URL?
+        if types.contains(.fileURL), Self.mayCapture(types, onRequest: false), !types.contains(Self.remoteClipboardType) {
+            current = Self.withPasteboardLock { pasteboard.string(forType: .fileURL) }.flatMap(URL.init(string:))
+        }
+        PasteboardFileStore.removeLeftovers(keeping: current, root: historyFiles)
+    }
+
+    /// Deletes the decrypted file of a pasted entry, if one is on disk.
+    private func removeSecretFile() {
         guard let folder = secretFileFolder else { return }
         try? FileManager.default.removeItem(at: folder)
         secretFileFolder = nil

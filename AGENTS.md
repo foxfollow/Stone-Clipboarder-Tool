@@ -10,7 +10,7 @@ repository. Where things live and how they connect:
 Stone Clipboarder Tool is a macOS 15+ clipboard history manager written in
 SwiftUI and SwiftData. It watches the pasteboard and keeps the history on
 the Mac. People reach it through the menu bar, a main window, global
-hotkeys, a floating Quick Picker and floating pinned windows. Sparkle 2.9
+hotkeys, a floating Quick Picker and floating pinned windows. Sparkle 2.11
 (Swift Package) handles updates, Vision does on-device OCR, Carbon registers
 global hotkeys and CGEvent posts the paste keystrokes.
 
@@ -45,6 +45,7 @@ global hotkeys and CGEvent posts the paste keystrokes.
 8. **Passwords stay sealed.** Vault content (`VaultPayload`) never becomes a
    `CBItem`, never goes through CBViewModel, pins, Quick Look, OCR,
    categories, the log or any file except its sealed `Vault/<uuid>.sctv`
+   (folder names: the sealed `Vault/folders.sctv`, never UserDefaults),
    the pasteboard temp file of a pasted file entry and the `Secret_` Quick
    Look copy that lives only while its preview is open (`Vault/fingerprints`
    holds only keyed HMACs). The vault is not
@@ -59,7 +60,10 @@ global hotkeys and CGEvent posts the paste keystrokes.
    A locked vault answers nothing about its content by default
    (`vaultCopyDetection` = while unlocked); a lock always wins over an
    unlock in flight (`lockGeneration`); a key is never created while
-   entry files exist.
+   entry files or `folders.sctv` exist.
+   A lock and a quit also take a pasted entry off the pasteboard
+   (`ClipboardManager.clearSecret`), and the next launch clears what a
+   crash left (`clearLeftovers`).
 9. **Pins render from snapshots.** Never read `PinnedItemConfig`'s
    external-storage fields in a SwiftUI body; `PinViewState` copies them
    once.
@@ -149,6 +153,22 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
   `displayName`. Never rename or reorder a shipped raw value.
 - **Hotkeys.** Shortcut strings (`HotkeyConfig.shortcutKeys`) go through
   `HotkeyShortcut`, the one key table shared by recording and registration.
+- **Permissions.** The app asks macOS for one thing: posting key events
+  (`PasteAccess`, `CGRequestPostEventAccess`). Don't call the Accessibility
+  API (`AXIsProcessTrustedWithOptions`, `AXUIElement`), which puts the app
+  under "control your entire Mac". The one exception is
+  `AXIsProcessTrusted()` in `PasteAccess.isGranted`: it never prompts, and
+  on macOS 27.3+ it alone tells that the user allowed only chosen apps
+  (`CGPreflightPostEventAccess` says no then). A key needed while another app is in
+  front goes through a Carbon hotkey (`TransientHotkey`). Esc in the Quick
+  Picker and ⌘ over click-through pins still use global key monitors, which
+  macOS feeds only once the app is allowed to paste.
+- **What may be captured.** Every path that reads the pasteboard for the
+  history asks `ClipboardManager.mayCapture` about its types first, reads
+  under the same lock, and drops the data if `changeCount` moved
+  meanwhile. Concealed copies are saved only with `saveConfidentialCopies`
+  (off by default), copies from Passwords (`ownSecretType`) never. App
+  exclusion fails closed: a list that can't be read means nothing is saved.
 - **Logging.** `ErrorLogger.shared.log(_:category:error:)` for errors
   (unified log, plus the file when enabled) and `.debug(_:category:)` for
   diagnostics. No `print`.
@@ -187,7 +207,9 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
 - **Sandbox differs between builds.** Debug builds signed by Xcode apply
   the entitlements: sandboxed, data under
   `~/Library/Containers/d3f0ld.StoneClipboarderTool/`. Release builds are
-  compiled unsigned in CI and ad-hoc signed without entitlements: not
+  compiled unsigned in CI and signed ad hoc by `scripts/sign-adhoc.sh`
+  (also `make install`): hardened runtime, one entitlement
+  (`Release.entitlements`, so Sparkle.framework loads), not
   sandboxed, data in `~/Library/Application Support/StoneClipboarderTool/`.
   Changing signing or entitlements moves user data and needs a migration
   plan.
@@ -209,6 +231,10 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
 
 ## Releasing
 
+A new Sparkle version goes into the project, `Package.resolved` and
+`release.yml` (`SPARKLE_VERSION`, `SPARKLE_SHA256`) together. Actions in the
+workflows are pinned to commits; Dependabot moves them.
+
 1. Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in both build
    configurations of `project.pbxproj`.
 2. Write the release bullets once, as `<li>` lines inside a `<new>…</new>`
@@ -218,5 +244,5 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
 3. Merge, then push the tag `vX.Y.Z`. `.github/workflows/release.yml`
    builds, signs, publishes the GitHub release, turns the `<new>` block into
    the appcast item and updates the Homebrew tap. It refuses a tag that
-   differs from `MARKETING_VERSION`, or a build number that isn't above the
+   differs from `MARKETING_VERSION` or isn't on `main`, or a build number that isn't above the
    newest one in the appcast.

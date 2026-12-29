@@ -11,6 +11,7 @@ import SwiftUI
 
 struct ExcludedAppsSettingsView: View {
     @EnvironmentObject var settingsManager: SettingsManager
+    @EnvironmentObject var cbViewModel: CBViewModel
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \ExcludedApp.appName) private var excludedApps: [ExcludedApp]
 
@@ -25,10 +26,24 @@ struct ExcludedAppsSettingsView: View {
                     .help("When enabled, clipboard content from selected apps will not be saved")
                 
                 Text(
-                    "If enabled: Clipboard content copied from selected apps will not be saved to the database."
+                    "Copies made while one of these apps is in front, or was within the last half second, aren't saved. An app that copies from the background or the menu bar can't be told apart."
                 )
                 .font(.caption)
                 .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                ExclusionListWarning(clipboardManager: cbViewModel.getClipboardManager())
+            }
+
+            Section("Confidential Copies") {
+                Toggle("Save copies marked as confidential", isOn: $settingsManager.saveConfidentialCopies)
+                    .settingsAnchor("excluded.confidential")
+                Text(settingsManager.saveConfidentialCopies
+                     ? "Passwords you copy in a password manager are saved to the history, which isn't encrypted. Copies from this app's own Passwords still aren't."
+                     : "Password managers mark the passwords you copy. Those copies aren't saved, whether or not the app is excluded.")
+                    .font(.caption)
+                    .foregroundColor(settingsManager.saveConfidentialCopies ? .orange : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if settingsManager.enableAppExclusion {

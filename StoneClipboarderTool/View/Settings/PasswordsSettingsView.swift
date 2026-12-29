@@ -10,6 +10,7 @@ struct PasswordsSettingsView: View {
     var body: some View {
         Form {
             PasswordsSettingsSection()
+            PasswordFoldersSettingsSection()
         }
         .formStyle(.grouped)
     }

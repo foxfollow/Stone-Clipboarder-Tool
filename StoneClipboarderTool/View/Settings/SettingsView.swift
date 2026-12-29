@@ -14,7 +14,7 @@ struct SettingsView: View {
 
     @State private var selectedSection: SettingsSection
     @State private var showAutoStartPrompt = false
-    @State private var accessibilityGranted = AccessibilityAlertHelper.isAccessibilityGranted
+    @State private var accessibilityGranted = PasteAccess.isGranted
     /// The sidebar's search field.
     @State private var searchText = ""
     /// Rows the last picked search result points at.
@@ -62,11 +62,14 @@ struct SettingsView: View {
                 showAutoStartPrompt = true
             }
         }
+        .onChange(of: settingsManager.requestedSettingsEntry, initial: true) { _, entryID in
+            showRequested(entryID)
+        }
         .alert("Launch at Login", isPresented: $showAutoStartPrompt) {
             Button("Enable") { settingsManager.startAtLogin = true }
             Button("Not Now", role: .cancel) { /* No action needed for cancel */ }
         } message: {
-            Text("Would you like StoneClipboarder to start automatically when you log in?\n\nYou can change this later in Settings > Accessibility or in macOS System Settings > Login Items.")
+            Text("Would you like StoneClipboarder to start automatically when you log in?\n\nYou can change this later in Settings > Permissions or in macOS System Settings > Login Items.")
         }
     }
 
@@ -75,6 +78,18 @@ struct SettingsView: View {
         guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         let entries = SettingsSearchIndex.entries(categories: settingsManager.itemCategories)
         return SettingsSearchIndex.search(searchText, in: entries)
+    }
+
+    /// A row asked for from elsewhere (`SettingsWindow.open(at:)`).
+    private func showRequested(_ entryID: String?) {
+        guard let entryID else { return }
+        let entries = SettingsSearchIndex.entries(categories: settingsManager.itemCategories)
+        if let entry = entries.first(where: { $0.id == entryID }) {
+            searchText = ""
+            pick(entry)
+        }
+        // Not while the view is updating.
+        DispatchQueue.main.async { settingsManager.requestedSettingsEntry = nil }
     }
 
     /// Opens the result's page, scrolls to its row and lights it up for a

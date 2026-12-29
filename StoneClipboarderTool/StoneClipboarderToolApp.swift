@@ -92,6 +92,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// A Dock click while only Settings keep the icon there brings Settings
     /// back instead of opening the main window "Show Main Window" hides.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        quickPickerManager?.noteAppReopened()
         guard let settingsManager, !settingsManager.showMainWindow,
               let settings = NSApp.windows.first(where: {
                   SettingsWindow.isSettingsWindow($0) && ($0.isVisible || $0.isMiniaturized)
@@ -112,9 +113,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         guard !AppEnvironment.isRunningUnitTests else { return }
         // Quick Look copies of clipboard items shouldn't outlive the app,
-        // nor the decrypted file of a pasted Passwords entry.
+        // nor a pasted Passwords entry, on the clipboard or as a file.
         QPQuickLookCoordinator.removeAllPreviewSessions()
-        cbViewModel?.getClipboardManager().removeSecretFile(clearingPasteboard: true)
+        cbViewModel?.getClipboardManager().clearSecret()
         ExternalOpener.removeAllTempFiles()
     }
 
@@ -211,7 +212,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             cbViewModel.reclassifyIfNeeded()
         }
 
+        // Before the first poll: exclusion needs its list (settings container).
+        cbViewModel.getClipboardManager().setSettingsModelContext(settingsContainer.mainContext)
+        cbViewModel.getClipboardManager().clearLeftovers()
         cbViewModel.startClipboardMonitoring()
+        if ModelContainerFactory.settingsWereReset {
+            warnAboutResetSettings(clipboardManager: cbViewModel.getClipboardManager(),
+                                   exclusionWasOn: settingsManager.enableAppExclusion)
+        }
 
         // HotkeyManager uses the settings container (HotkeyConfig lives there)
         hotkeyManager.setModelContext(settingsContainer.mainContext)
@@ -255,9 +263,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         pinManager.startObservingItemDeletes()
         pinManager.restorePersistedPins()
 
-        // Give ClipboardManager a separate context from the settings container for ExcludedApp queries
-        cbViewModel.getClipboardManager().setSettingsModelContext(settingsContainer.mainContext)
-
         // Connect menubar refresh callback to fix state after QuickPicker operations
         quickPickerManager.setMenuBarRefreshCallback {
             menuBarManager.refreshMenuBar()
@@ -276,6 +281,40 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             cbViewModel: cbViewModel)
         updateWindowVisibility(settingsManager: settingsManager)
         startQuitKeyMonitor()
+    }
+
+    /// The settings store was damaged and started over: say so. With app
+    /// exclusion on nothing is captured until the user answers, since the
+    /// list of excluded apps is empty now.
+    private func warnAboutResetSettings(clipboardManager: ClipboardManager, exclusionWasOn: Bool) {
+        let hour = 3600
+        if exclusionWasOn { clipboardManager.pauseMonitoring(for: hour) }
+        // On a later turn: performSetup runs while SwiftUI evaluates App.body.
+        DispatchQueue.main.async {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Excluded Apps, Hotkeys and Pins Were Reset"
+            alert.informativeText = """
+                Their file was damaged. It was kept next to the new one as \
+                \(ModelContainerFactory.damagedName("Settings.store")); the history and Passwords are untouched.
+                """
+            guard exclusionWasOn else {
+                alert.runModal()
+                return
+            }
+            alert.informativeText += """
+
+
+                No app is excluded any more. Capturing is paused so you can add them again in \
+                Settings → Excluded Apps.
+                """
+            alert.addButton(withTitle: "Keep Paused for 1 Hour")
+            alert.addButton(withTitle: "Resume Capturing")
+            if alert.runModal() == .alertSecondButtonReturn {
+                clipboardManager.resumeMonitoring()
+            }
+        }
     }
 
     /// Demo mode (docs/DEMO_MODE.md): the made-up history in the in-memory
@@ -315,6 +354,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             // The made-up Passwords first, so every screen shows them.
             await DemoData.fillVault(vaultManager)
+            if tour == nil {
+                // `make demo`: show the Passwords folders right away.
+                try? await Task.sleep(for: .seconds(1))
+                quickPickerManager.showQuickPicker(on: .passwords)
+            }
             await tour?.run()  // holds the tour until it quits the app
         }
     }
@@ -533,15 +577,18 @@ enum ModelContainerFactory {
     static func makeSettingsContainer() -> ModelContainer {
         makeContainer(
             schema: Schema([HotkeyConfig.self, ExcludedApp.self, PinnedItemConfig.self]),
-            storeName: "Settings"
+            storeName: "Settings", keepsDamaged: true
         )
     }
 
     /// Opens `Application Support/StoneClipboarderTool/<storeName>.store`.
     /// Recovery: if opening fails, delete the store and its WAL/SHM companions
-    /// and retry; if that fails too, fall back to an in-memory container so the
-    /// app still launches. A unit-test host always gets an in-memory container.
-    private static func makeContainer(schema: Schema, storeName: String) -> ModelContainer {
+    /// (`keepsDamaged`: set them aside) and retry; if that fails too, fall back
+    /// to an in-memory container so the app still launches. A unit-test host
+    /// always gets an in-memory container.
+    private static func makeContainer(
+        schema: Schema, storeName: String, keepsDamaged: Bool = false
+    ) -> ModelContainer {
         guard !AppEnvironment.isRunningUnitTests else {
             return makeInMemoryContainer(schema: schema, name: "\(storeName)Tests")
         }
@@ -554,11 +601,12 @@ enum ModelContainerFactory {
             .appendingPathComponent("StoneClipboarderTool")
             .appendingPathComponent("\(storeName).store")
 
-        // Ensure directory exists
+        // The folder holds the history in plaintext: the owner's only.
+        let ownerOnly: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+        let folder = storeURL.deletingLastPathComponent()
         try? FileManager.default.createDirectory(
-            at: storeURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
+            at: folder, withIntermediateDirectories: true, attributes: ownerOnly)
+        try? FileManager.default.setAttributes(ownerOnly, ofItemAtPath: folder.path)
 
         let config = ModelConfiguration(storeName, schema: schema, url: storeURL)
 
@@ -567,18 +615,14 @@ enum ModelContainerFactory {
         } catch {
             logger.log("\(storeName) container creation failed, attempting recovery", category: "SwiftData", error: error)
 
-            // Recovery: delete corrupted DB and retry
-            do {
-                // Remove the main store file and its WAL/SHM companions
-                let storeDir = storeURL.deletingLastPathComponent()
-                let fm = FileManager.default
-                if let files = try? fm.contentsOfDirectory(atPath: storeDir.path) {
-                    for file in recoveryFiles(of: storeURL.lastPathComponent, among: files) {
-                        try? fm.removeItem(at: storeDir.appendingPathComponent(file))
-                    }
-                }
+            if keepsDamaged { settingsWereReset = true }
 
-                logger.log("Deleted corrupted \(storeName) DB, creating fresh container", category: "SwiftData")
+            // Recovery: clear the corrupted DB away and retry
+            do {
+                // The main store file and its WAL/SHM companions
+                clearAway(storeURL.lastPathComponent, in: folder, keepsDamaged: keepsDamaged)
+
+                logger.log("Cleared away corrupted \(storeName) DB, creating fresh container", category: "SwiftData")
                 return try ModelContainer(for: schema, configurations: [config])
             } catch {
                 logger.log("CRITICAL: Cannot create \(storeName) container even after recovery", category: "SwiftData", error: error)
@@ -588,7 +632,41 @@ enum ModelContainerFactory {
         }
     }
 
-    /// The files the recovery deletes: the store and its `-wal` / `-shm`
+    /// Set when the settings store couldn't be opened at this launch: the
+    /// excluded apps, hotkeys and pins are gone from the new one.
+    private(set) static var settingsWereReset = false
+
+    /// `Settings.store-wal` → `Settings.store.damaged-wal`, so SQLite still
+    /// finds the companions of the kept store.
+    static func damagedName(_ file: String) -> String {
+        for suffix in ["-wal", "-shm"] where file.hasSuffix(suffix) {
+            return file.dropLast(suffix.count) + ".damaged" + suffix
+        }
+        return file + ".damaged"
+    }
+
+    /// Deletes a store that can't be opened, or sets it aside (replacing an
+    /// earlier one). A damaged history isn't kept: it would be a plaintext
+    /// copy that no Delete All reaches.
+    static func clearAway(_ storeFileName: String, in folder: URL, keepsDamaged: Bool) {
+        let fileManager = FileManager.default
+        let files = (try? fileManager.contentsOfDirectory(atPath: folder.path)) ?? []
+        if keepsDamaged {
+            for file in recoveryFiles(of: damagedName(storeFileName), among: files) {
+                try? fileManager.removeItem(at: folder.appendingPathComponent(file))
+            }
+        }
+        for file in recoveryFiles(of: storeFileName, among: files) {
+            let url = folder.appendingPathComponent(file)
+            if keepsDamaged {
+                try? fileManager.moveItem(at: url, to: folder.appendingPathComponent(damagedName(file)))
+            } else {
+                try? fileManager.removeItem(at: url)
+            }
+        }
+    }
+
+    /// The files the recovery clears away: the store and its `-wal` / `-shm`
     /// companions, matched by exact name and nothing else in the folder.
     /// The Passwords vault (`Vault/`), the error log and the other store
     /// live next to them and must survive a corrupt history store: never
@@ -614,6 +692,7 @@ enum ModelContainerFactory {
 @main
 struct StoneClipboarderToolApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @Environment(\.openWindow) private var openWindow
 
     @StateObject private var cbViewModel = CBViewModel()
     @StateObject private var settingsManager = SettingsManager(defaults: AppEnvironment.settingsDefaults)
@@ -667,6 +746,16 @@ struct StoneClipboarderToolApp: App {
                 CommandGroup(after: .appInfo) {
                     CheckForUpdatesView(updater: updaterController.updater)
                 }
+                // The demo registers no global hotkeys: this menu opens the
+                // Quick Picker instead.
+                if AppEnvironment.isDemo && AppEnvironment.screenshotsDirectory == nil {
+                    CommandMenu("Demo") {
+                        Button("Quick Picker") { quickPickerManager.showQuickPicker() }
+                            .keyboardShortcut("p", modifiers: [.command, .shift])
+                        Button("Quick Picker on Passwords") { quickPickerManager.showQuickPicker(on: .passwords) }
+                            .keyboardShortcut("p", modifiers: [.command, .option])
+                    }
+                }
             }
 
             // Custom Settings window with ID — uses settings container for ExcludedApp + HotkeyConfig
@@ -707,6 +796,8 @@ struct StoneClipboarderToolApp: App {
         appDelegate.vaultManager = vaultManager
         appDelegate.clipboardContainer = clipboardContainer
         appDelegate.settingsContainer = settingsContainer
+
+        SettingsWindow.openNewWindow = { openWindow(id: "settings") }
 
         // Trigger setup (will only run once)
         appDelegate.performSetup()

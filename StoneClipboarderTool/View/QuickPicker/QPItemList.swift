@@ -34,6 +34,12 @@ struct QPItemList: View {
     var showFormatting: Bool = false
     /// The ⌃ number that pastes a row (index, row count), nil = none.
     var pasteNumber: (Int, Int) -> Int? = { _, _ in nil }
+    /// Leaves the search and shows row `index` in the whole list; nil while
+    /// nothing filters it.
+    var onShowInList: ((Int) -> Void)?
+    /// Changes when the selected row has to be scrolled to even if its
+    /// index is the same as before.
+    var revealCount = 0
 
     var body: some View {
         if filteredItems.isEmpty {
@@ -80,7 +86,8 @@ struct QPItemList: View {
                             showBadges: showBadges,
                             showImageText: showImageText,
                             showFormatting: showFormatting,
-                            pasteNumber: pasteNumber(index, filteredItems.count)
+                            pasteNumber: pasteNumber(index, filteredItems.count),
+                            onShowInList: onShowInList.map { show in { show(index) } }
                         )
                             .id(item.id)
                             .contentShape(Rectangle())
@@ -105,6 +112,12 @@ struct QPItemList: View {
                                 }
 
                                 Divider()
+
+                                if let onShowInList {
+                                    Button("Show in List  ⌥S") {
+                                        onShowInList(index)
+                                    }
+                                }
 
                                 if let onEdit {
                                     Button("Edit Title & Favorite…  ⌥E") {
@@ -155,6 +168,12 @@ struct QPItemList: View {
                     }
                 }
             }
+            .onChange(of: revealCount) { _, _ in
+                scrollToSelection(proxy)
+                // Again once the rows are laid out: the list may just have
+                // grown from a few matches to the whole history.
+                DispatchQueue.main.async { scrollToSelection(proxy) }
+            }
             .onChange(of: searchText) { _, _ in
                 // Reset scroll position when search changes
                 if !filteredItems.isEmpty {
@@ -164,6 +183,11 @@ struct QPItemList: View {
                 }
             }
         }
+    }
+
+    private func scrollToSelection(_ proxy: ScrollViewProxy) {
+        guard filteredItems.indices.contains(selectedIndex) else { return }
+        proxy.scrollTo(filteredItems[selectedIndex].id, anchor: .center)
     }
 
     @ViewBuilder

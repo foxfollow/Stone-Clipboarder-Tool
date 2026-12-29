@@ -75,4 +75,12 @@ final class KeyboardLayoutTablesTests: XCTestCase {
         XCTAssertEqual(control.rawValue & KeyStroke.deviceLeftControl, KeyStroke.deviceLeftControl)
         XCTAssertEqual(control.rawValue & KeyStroke.deviceLeftCommand, 0)
     }
+
+    func testEscapeStopsATypeOutThatHoldsModifiers() {
+        // Carbon hotkeys match modifiers exactly, and type-out holds these.
+        for held in [0, shiftKey, optionKey, shiftKey | optionKey] {
+            XCTAssertTrue(TypePaster.escapeModifiers.contains(held))
+        }
+        XCTAssertFalse(TypePaster.escapeModifiers.contains(cmdKey | optionKey), "Force Quit")
+    }
 }

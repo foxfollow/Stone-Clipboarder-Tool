@@ -26,7 +26,7 @@ struct AccessibilitySettingsView: View {
                     .foregroundColor(.secondary)
             }
 
-            Section("Accessibility Permission") {
+            Section("Paste Permission") {
                 HStack {
                     Text("Status")
                     Spacer()
@@ -42,30 +42,37 @@ struct AccessibilitySettingsView: View {
                 }
                 .settingsAnchor("accessibility.status")
 
+                Text("StoneClipboarder asks macOS for one permission: to send ⌘V, or type the text for Type Out, to the app you paste into. It doesn't read other apps' windows. History, hotkeys, the Quick Picker and copying work without it.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
                 if !accessibilityGranted {
-                    Text("Accessibility access is required for auto-paste (⌘V simulation) and global hotkeys to work.")
+                    PasteAccessSteps()
+
+                    Button("Allow Pasting…") {
+                        PasteAccess.request()
+                    }
+                    .settingsAnchor("accessibility.open")
+                } else if PasteAccess.hasProtectionOverride {
+                    // macOS doesn't say which apps were chosen, and drops
+                    // the paste into any other without a word.
+                    Text("If you allowed only some apps, pasting into others does nothing: click ⓘ next to StoneClipboarder in the list and add them, set to Always. macOS shows in the menu bar when the app pastes.")
                         .font(.caption)
                         .foregroundColor(.secondary)
 
-                    Button("Open Accessibility Settings") {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                            NSWorkspace.shared.open(url)
-                        }
+                    Button("Choose Apps in System Settings…") {
+                        PasteAccess.openSystemSettings()
                     }
-                    .settingsAnchor("accessibility.open")
-                } else {
-                    Text("StoneClipboarder has accessibility access. Auto-paste and global hotkeys are fully functional.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    .settingsAnchor("accessibility.apps")
                 }
             }
         }
         .formStyle(.grouped)
         .onAppear {
-            accessibilityGranted = AccessibilityAlertHelper.isAccessibilityGranted
+            accessibilityGranted = PasteAccess.isGranted
             refreshTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { _ in
                 DispatchQueue.main.async {
-                    accessibilityGranted = AccessibilityAlertHelper.isAccessibilityGranted
+                    accessibilityGranted = PasteAccess.isGranted
                 }
             }
         }

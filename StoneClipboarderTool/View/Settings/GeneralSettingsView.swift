@@ -79,6 +79,11 @@ private struct AppearanceSection: View {
 private struct ClipboardBehaviorSection: View {
     @EnvironmentObject var settingsManager: SettingsManager
 
+    /// The offered sizes, plus a stored value that isn't one of them.
+    private var copySizeChoices: [Int] {
+        Set(SettingsManager.maxCopySizeChoicesMB + [settingsManager.maxCopySizeMB]).sorted()
+    }
+
     var body: some View {
         Section("Clipboard Behavior") {
             VStack(alignment: .leading, spacing: 4) {
@@ -115,6 +120,27 @@ private struct ClipboardBehaviorSection: View {
             }
             .disabled(!settingsManager.keepTextFormatting)
             .settingsAnchor("general.formattingVariants")
+
+            VStack(alignment: .leading, spacing: 4) {
+                Picker("Largest copy to save", selection: $settingsManager.maxCopySizeMB) {
+                    ForEach(copySizeChoices, id: \.self) { megabytes in
+                        Text("\(megabytes) MB").tag(megabytes)
+                    }
+                }
+                .pickerStyle(.menu)
+                Text("Larger files, images and texts stay on the clipboard but aren't added to the history. A high limit takes more memory and disk space.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .settingsAnchor("general.maxCopySize")
+
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Say when the last copy wasn't saved", isOn: $settingsManager.showSkippedCopyNotice)
+                Text("A notice above the Quick Picker's list: the copy was too large, or marked as confidential.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .settingsAnchor("general.skippedNotice")
 
             VStack(alignment: .leading, spacing: 4) {
                 Toggle("Play alert sounds", isOn: $settingsManager.playAlertSounds)

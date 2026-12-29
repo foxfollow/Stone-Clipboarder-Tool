@@ -35,6 +35,38 @@ final class QuickPickerFocusTests: XCTestCase {
             settingsBecameKey: true), .previousApp, "closed meanwhile")
     }
 
+    func testFocusThatMovedToAnotherAppStaysThere() {
+        // A click on another app, or Quick Look's "Open with Preview":
+        // re-activating the app from before would cover the new one.
+        for visible in [false, true] {
+            XCTAssertEqual(QuickPickerWindowManager.focusAfterClosing(
+                settingsVisible: visible, settingsWasVisibleAtOpen: false, previousAppIsSelf: true,
+                settingsBecameKey: true, focusMovedAway: true), .unchanged)
+        }
+    }
+
+    func testFocusReturnsAfterAClickOnlyWhenNothingElseTookIt() {
+        func returns(active: Bool = true, picker: Bool = false, own: Bool = false) -> Bool {
+            QuickPickerWindowManager.returnsFocusAfterClick(
+                appIsActive: active, pickerIsOpen: picker, ownWindowCameForward: own)
+        }
+        XCTAssertTrue(returns(), "the Dock background, another app's menu bar icon")
+        XCTAssertFalse(returns(active: false), "another app took it")
+        XCTAssertFalse(returns(picker: true), "the picker opened again")
+        XCTAssertFalse(returns(own: true), "Settings from this app's Dock icon")
+    }
+
+    func testPreviewsFloatAboveThePicker() {
+        XCTAssertGreaterThan(QPQuickLookCoordinator.previewLevel.rawValue, NSWindow.Level.floating.rawValue)
+    }
+
+    func testTheMainWindowIsNotOpenedAsSettings() {
+        XCTAssertTrue(SettingsWindow.isSettingsIdentifier("settings-AppWindow-1"))
+        XCTAssertTrue(SettingsWindow.isSettingsIdentifier("com_apple_SwiftUI_Settings_window"))
+        XCTAssertFalse(SettingsWindow.isSettingsIdentifier(
+            "SwiftUI.WindowGroup<SwiftUI.ModifiedContent<ContentView, Optional<SettingsManager>>>-1-AppWindow-1"))
+    }
+
     func testOpenSettingsPutTheAppInTheDock() {
         XCTAssertEqual(SettingsWindow.activationPolicy(showMainWindow: false, settingsOpen: true), .regular)
         XCTAssertEqual(SettingsWindow.activationPolicy(showMainWindow: false, settingsOpen: false), .accessory)

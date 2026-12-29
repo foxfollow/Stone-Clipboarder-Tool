@@ -48,6 +48,19 @@ final class VaultKeyWrapperTests: XCTestCase {
         XCTAssertNoThrow(try VaultKeyWrapper.unwrap(wrapped, password: decomposed))
     }
 
+    func testRejectsARoundCountTheAppNeverWrites() throws {
+        let wrapped = try VaultKeyWrapper.wrap(VaultCrypto.makeKey(), password: "pw", rounds: rounds)
+        // Would keep PBKDF2 busy for an hour, or not derive anything.
+        for count: [UInt8] in [[0xFF, 0xFF, 0xFF, 0xFF], [0, 0, 0, 0]] {
+            var damaged = wrapped
+            damaged.replaceSubrange(5..<9, with: count)
+            XCTAssertThrowsError(try VaultKeyWrapper.unwrap(damaged, password: "pw")) {
+                XCTAssertEqual($0 as? VaultKeyWrapper.Failure, .invalidRounds)
+            }
+        }
+        XCTAssertGreaterThan(VaultKeyWrapper.maximumRounds, VaultKeyWrapper.defaultRounds)
+    }
+
     func testRejectsEmptyPasswordAndForeignData() {
         XCTAssertThrowsError(try VaultKeyWrapper.wrap(VaultCrypto.makeKey(), password: "")) {
             XCTAssertEqual($0 as? VaultKeyWrapper.Failure, .emptyPassword)
@@ -61,12 +74,31 @@ final class VaultKeyWrapperTests: XCTestCase {
 final class VaultPasswordRulesTests: XCTestCase {
 
     func testRules() {
-        XCTAssertNotNil(VaultPasswordRules.problem(password: "short", confirmation: "short", hint: "", acknowledged: true))
-        XCTAssertNotNil(VaultPasswordRules.problem(password: "longer1", confirmation: "longer2", hint: "", acknowledged: true))
-        XCTAssertNotNil(VaultPasswordRules.problem(password: "secret1", confirmation: "secret1", hint: "it is SECRET1!", acknowledged: true))
-        XCTAssertNotNil(VaultPasswordRules.problem(password: "secret1", confirmation: "secret1", hint: "", acknowledged: false))
-        XCTAssertNil(VaultPasswordRules.problem(password: "secret1", confirmation: "secret1", hint: "cat's name", acknowledged: true))
-        XCTAssertNil(VaultPasswordRules.problem(password: "secret1", confirmation: "secret1", hint: "  ", acknowledged: true))
+        XCTAssertNotNil(VaultPasswordRules.problem(password: "nine char", confirmation: "nine char", hint: "", acknowledged: true))
+        XCTAssertNotNil(VaultPasswordRules.problem(password: "longer one 1", confirmation: "longer one 2", hint: "", acknowledged: true))
+        XCTAssertNotNil(VaultPasswordRules.problem(password: "secret word 1", confirmation: "secret word 1", hint: "it is SECRET WORD 1!", acknowledged: true))
+        XCTAssertNotNil(VaultPasswordRules.problem(password: "secret word 1", confirmation: "secret word 1", hint: "", acknowledged: false))
+        XCTAssertNil(VaultPasswordRules.problem(password: "secret word 1", confirmation: "secret word 1", hint: "cat's name", acknowledged: true))
+        XCTAssertNil(VaultPasswordRules.problem(password: "secret word 1", confirmation: "secret word 1", hint: "  ", acknowledged: true))
+    }
+}
+
+final class VaultPasswordAttemptsTests: XCTestCase {
+
+    func testWaitsGrowAfterTheFreeAttempts() {
+        var attempts = VaultPasswordAttempts()
+        let start = Date(timeIntervalSince1970: 1_000)
+        for _ in 1..<VaultPasswordAttempts.freeAttempts { attempts.failed(at: start) }
+        XCTAssertEqual(attempts.secondsToWait(at: start), 0)
+        var waits: [Int] = []
+        for _ in 0..<6 {
+            attempts.failed(at: start)
+            waits.append(attempts.secondsToWait(at: start))
+        }
+        XCTAssertEqual(waits, [5, 10, 20, 40, 60, 60])
+        XCTAssertEqual(attempts.secondsToWait(at: start.addingTimeInterval(59.5)), 1)
+        XCTAssertEqual(attempts.secondsToWait(at: start.addingTimeInterval(60)), 0)
+        XCTAssertEqual(attempts.secondsToWait(at: start.addingTimeInterval(-500)), 60)
     }
 }
 
@@ -169,6 +201,32 @@ final class VaultManagerPasswordTests: XCTestCase {
         manager.lock()
         let unlocked = await manager.unlock()
         XCTAssertTrue(unlocked)
+    }
+
+    func testWrongPasswordsHaveToWaitAndTheRightOneResets() async {
+        var clock = Date(timeIntervalSince1970: 1_000)
+        let manager = VaultManager(
+            store: VaultStore(root: root), keyProvider: keyProvider,
+            fingerprintKeyProvider: InMemoryVaultKeyProvider(), hintProvider: hintProvider,
+            authenticator: authenticator, now: { clock })
+        manager.settingsManager = settings
+        await manager.unlock()
+        await manager.setPassword("secret1", hint: nil, rounds: 1_000)
+        manager.lock()
+        for _ in 0..<VaultPasswordAttempts.freeAttempts { await manager.unlock(password: "nope") }
+
+        let tooSoon = await manager.unlock(password: "secret1")
+        XCTAssertFalse(tooSoon)
+        XCTAssertEqual(manager.statusMessage, "Too many wrong passwords. Try again in 5 s.")
+
+        clock += 5
+        let later = await manager.unlock(password: "secret1")
+        XCTAssertTrue(later)
+        manager.lock()
+        await manager.unlock(password: "nope")
+        XCTAssertEqual(manager.statusMessage, "Wrong password.")
+        let again = await manager.unlock(password: "secret1")
+        XCTAssertTrue(again, "the count starts over after a right one")
     }
 
     func testSettingFollowsTheKeychain() async {
