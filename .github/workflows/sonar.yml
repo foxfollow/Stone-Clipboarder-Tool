@@ -8,13 +8,17 @@ on:
     branches: [main]
     paths-ignore: ['docs/**', '**/*.md']
 
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   sonar:
     name: Analyze with SonarCloud
     runs-on: macos-26
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
 
@@ -43,15 +47,20 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Convert coverage to Sonar generic format
+        # Pinned to a commit and a checksum: the script runs here as is.
+        env:
+          SCRIPT_COMMIT: 5c79ff9fd4cb7bdfea6454434b2d0c7972df103d
+          SCRIPT_SHA256: 615d31603df4c55318d42c251544152bf5f997474310bdb82772d0e768112466
         run: |
-          curl -fsSL https://raw.githubusercontent.com/SonarSource/sonar-scanning-examples/master/swift-coverage/swift-coverage-example/xccov-to-sonarqube-generic.sh \
+          curl -fsSL "https://raw.githubusercontent.com/SonarSource/sonar-scanning-examples/$SCRIPT_COMMIT/swift-coverage/swift-coverage-example/xccov-to-sonarqube-generic.sh" \
             -o xccov-to-sonarqube-generic.sh
+          echo "$SCRIPT_SHA256  xccov-to-sonarqube-generic.sh" | shasum -a 256 -c -
           chmod +x xccov-to-sonarqube-generic.sh
           ./xccov-to-sonarqube-generic.sh build/TestResults.xcresult > sonar-coverage.xml
           echo "Coverage report size: $(wc -l < sonar-coverage.xml) lines"
 
       - name: SonarCloud Scan
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           args: >
             -Dsonar.organization=foxfollow

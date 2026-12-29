@@ -4,6 +4,8 @@
 <dict>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
 	<key>SUAutomaticallyUpdate</key>
 	<true/>
 	<key>SUEnableAutomaticChecks</key>
@@ -14,5 +16,7 @@
 	<string>yJrsF5A8PAUhQBx9s4M89LH6VhiCpKS+FlHr2xUIa84=</string>
 	<key>SUScheduledCheckInterval</key>
 	<integer>86400</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

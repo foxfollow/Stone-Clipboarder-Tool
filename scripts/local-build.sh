@@ -13,7 +13,8 @@
 #                ~/Library/Containers/d3f0ld.StoneClipboarderTool/
 #   install      ad-hoc, no entitlements → not sandboxed, the same history as
 #                the app installed from a GitHub release. Every ad-hoc build
-#                has a new signature, so macOS asks for Accessibility again.
+#                has a new signature, so macOS may ask for the paste permission
+#                again (System & App Protection Override from 27.3).
 #
 # Env: INSTALL_DIR (default /Applications), NO_OPEN=1 to skip launching.
 set -euo pipefail
@@ -87,7 +88,7 @@ cmd_install() {
     [[ -d "$built" ]] || fail "build finished but $built is missing"
 
     log "Ad-hoc signing …"
-    codesign --force --deep --sign - "$built"
+    scripts/sign-adhoc.sh "$built"
 
     local target="$INSTALL_DIR/$APP_NAME"
     quit_running
