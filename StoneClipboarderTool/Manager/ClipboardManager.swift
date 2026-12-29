@@ -154,13 +154,22 @@ final class ClipboardManager: ObservableObject {
     }
 
     /// Whether a copy with these types may be saved. The one rule for the
-    /// poll and for Save Clipboard to History (`onRequest`): never what its
-    /// app marked as concealed (a password); what it marked as transient
-    /// only when the user asks for it.
-    nonisolated static func mayCapture(_ types: [NSPasteboard.PasteboardType], onRequest: Bool) -> Bool {
-        if types.contains(where: concealedTypes.contains) { return false }
+    /// poll and for Save Clipboard to History (`onRequest`):
+    /// - from this app's Passwords: never;
+    /// - marked as concealed by its app (a password): only with
+    ///   `savesConfidential` (the setting, off by default);
+    /// - marked as transient only: when the user asks for it.
+    nonisolated static func mayCapture(
+        _ types: [NSPasteboard.PasteboardType], onRequest: Bool, savesConfidential: Bool = false
+    ) -> Bool {
+        if types.contains(ownSecretType) { return false }
+        // Password managers often add the transient mark too: the setting
+        // covers both then.
+        if types.contains(where: concealedTypes.contains) { return savesConfidential }
         return onRequest || !types.contains(where: transientTypes.contains)
     }
+
+    private var savesConfidential: Bool { settingsManager?.saveConfidentialCopies ?? false }
 
     /// Runs every 0.5 s: must stay cheap until changeCount differs.
     /// Internal for tests.
@@ -188,8 +197,9 @@ final class ClipboardManager: ObservableObject {
         // Read the text once; only probe for an image (no decoding) and for
         // RTF and formatting (types only) here.
         // The types come first: a password's data isn't read at all.
+        let savesConfidential = savesConfidential
         let contents: (URL?, String?, Bool, Bool, Bool)? = Self.withPasteboardLock {
-            guard Self.mayCapture(pasteboard.types ?? [], onRequest: false) else { return nil }
+            guard Self.mayCapture(pasteboard.types ?? [], onRequest: false, savesConfidential: savesConfidential) else { return nil }
             let fileURL = (pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])?.first.flatMap {
                 $0.isFileURL ? $0 : nil
             }
@@ -408,13 +418,14 @@ final class ClipboardManager: ObservableObject {
     /// hotkey): also while capture is paused, from an excluded app, or
     /// content from another device that the poll left alone. Everything is
     /// read off the main thread, since Universal Clipboard content is
-    /// fetched from the phone on that read. A password manager's or our own
-    /// concealed copy is never saved. `completion` says whether anything
+    /// fetched from the phone on that read. `mayCapture` still applies: a
+    /// password manager's copy isn't saved by default, one from Passwords never. `completion` says whether anything
     /// was handed to the history.
     func captureCurrentClipboard(completion: @escaping @MainActor (Bool) -> Void = { _ in }) {
         let pasteboard = pasteboard
         let types = Self.withPasteboardLock { pasteboard.types ?? [] }
-        guard !types.isEmpty, Self.mayCapture(types, onRequest: true) else {
+        guard !types.isEmpty,
+              Self.mayCapture(types, onRequest: true, savesConfidential: savesConfidential) else {
             completion(false)
             return
         }

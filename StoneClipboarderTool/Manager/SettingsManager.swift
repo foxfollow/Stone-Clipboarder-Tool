@@ -156,6 +156,15 @@ final class SettingsManager: ObservableObject {
         }
     }
 
+    /// Save copies their app marked as confidential (a password manager's)
+    /// to the history. Off unless the user asks for it: the history isn't
+    /// encrypted.
+    @Published var saveConfidentialCopies: Bool {
+        didSet {
+            defaults.set(saveConfidentialCopies, forKey: "saveConfidentialCopies")
+        }
+    }
+
     @Published var lastPauseDuration: Int {
         didSet {
             defaults.set(lastPauseDuration, forKey: "lastPauseDuration")
@@ -599,6 +608,7 @@ final class SettingsManager: ObservableObject {
         self.maxInactiveTime =
             defaults.object(forKey: "maxInactiveTime") as? Int ?? 30
         self.enableAppExclusion = defaults.object(forKey: "enableAppExclusion") as? Bool ?? false
+        self.saveConfidentialCopies = defaults.object(forKey: "saveConfidentialCopies") as? Bool ?? false
         self.lastPauseDuration = defaults.object(forKey: "lastPauseDuration") as? Int ?? 300 // Default 5 minutes
         self.enableErrorFileLogging = defaults.bool(forKey: ErrorLogger.enableFileLoggingKey) // Default false
 

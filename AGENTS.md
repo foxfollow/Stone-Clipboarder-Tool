@@ -166,8 +166,9 @@ xcodebuild test -project StoneClipboarderTool.xcodeproj -scheme StoneClipboarder
 - **What may be captured.** Every path that reads the pasteboard for the
   history asks `ClipboardManager.mayCapture` about its types first, reads
   under the same lock, and drops the data if `changeCount` moved
-  meanwhile. App exclusion fails closed: a list that can't be read means
-  nothing is saved.
+  meanwhile. Concealed copies are saved only with `saveConfidentialCopies`
+  (off by default), copies from Passwords (`ownSecretType`) never. App
+  exclusion fails closed: a list that can't be read means nothing is saved.
 - **Logging.** `ErrorLogger.shared.log(_:category:error:)` for errors
   (unified log, plus the file when enabled) and `.debug(_:category:)` for
   diagnostics. No `print`.

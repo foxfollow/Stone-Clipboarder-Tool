@@ -303,6 +303,8 @@ enum SettingsSearchIndex {
               parent: "excluded.enable"),
         entry("excluded.removeAll", "Remove All excluded apps", .excludedApps, "Excluded Apps",
               note: "When app exclusion is on", anchor: "excluded.buttons", parent: "excluded.enable"),
+        entry("excluded.confidential", "Save copies marked as confidential", .excludedApps, "Confidential Copies",
+              keywords: ["password manager", "concealed", "secret", "privacy", "1password", "bitwarden"]),
     ]
 
     private static let accessibility: [SettingsSearchEntry] = [

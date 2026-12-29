@@ -60,7 +60,9 @@ hand with this list.
       excluded app is saved, also when you switch to another app right
       after ⌘C.
 - [ ] Copy a password in a password manager (or the Passwords app): it isn't
-      saved, with exclusion off too.
+      saved, with exclusion off too. With "Save copies marked as
+      confidential" (Settings → Excluded Apps, off by default) it is; a
+      password pasted from the app's own Passwords tab never is.
 
 ## Main window
 

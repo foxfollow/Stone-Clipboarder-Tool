@@ -147,7 +147,7 @@ xattr -d com.apple.quarantine /Applications/StoneClipboarderTool.app
 ## What is protected, and how
 
 - **On your Mac only.** No account, sync or analytics; the app goes online only to check for its own updates.
-- **Copies marked as confidential are never saved.** Password managers mark what they copy (`org.nspasteboard.ConcealedType`); the app skips it, and what is marked as temporary. The mark is voluntary, so also exclude such apps: exclusion goes by the app in front, and can't recognize one that copies from the background.
+- **Copies marked as confidential aren't saved**, unless you turn that on in Settings → Excluded Apps. Password managers mark what they copy (`org.nspasteboard.ConcealedType`); the app skips it, and what is marked as temporary. The mark is voluntary, so also exclude such apps: exclusion goes by the app in front, and can't recognize one that copies from the background.
 - **The history isn't encrypted by the app.** It is a database only your user account can open. FileVault protects it while the Mac is off or locked out; other programs running as you can read it. Deleting an item, or moving it to Passwords, removes it from the history but doesn't wipe the disk or your backups.
 - **Passwords are encrypted** (AES-256), with the key in your Keychain. By default Touch ID is asked by the app before it uses the key; the key itself isn't bound to your fingerprint. With "Require a Password" the key is also encrypted with your password, which nothing but the password opens: choose that for stronger protection.
 - **A pasted password** leaves the clipboard after 30 seconds (your choice), and always when Passwords locks or the app quits. Until then any program can read the clipboard.

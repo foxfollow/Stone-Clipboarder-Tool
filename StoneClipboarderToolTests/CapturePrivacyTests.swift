@@ -113,6 +113,39 @@ final class CapturePrivacyTests: XCTestCase {
         XCTAssertTrue(ClipboardManager.mayCapture([.string], onRequest: false))
     }
 
+    func testTheSettingSavesConfidentialCopies() async throws {
+        XCTAssertFalse(settings.saveConfidentialCopies, "off on a fresh install")
+        settings.saveConfidentialCopies = true
+        XCTAssertTrue(SettingsManager(defaults: isolated.defaults).saveConfidentialCopies)
+        // As password managers write it: often with the transient mark too.
+        copy([.string: Data("not a real password".utf8)],
+             marked: [ClipboardManager.concealedType, ClipboardManager.transientType])
+        await poll(expecting: 1)
+        XCTAssertEqual(captured.count, 1)
+
+        let saved = await withCheckedContinuation { continuation in
+            manager.captureCurrentClipboard { continuation.resume(returning: $0) }
+        }
+        XCTAssertTrue(saved, "⌃⌥M follows the setting too")
+        // What is only transient still isn't saved by itself.
+        XCTAssertFalse(ClipboardManager.mayCapture(
+            [.string, ClipboardManager.transientType], onRequest: false, savesConfidential: true))
+    }
+
+    func testCopiesFromPasswordsAreNeverSavedWhateverTheSetting() async {
+        settings.saveConfidentialCopies = true
+        XCTAssertTrue(manager.copySecret(secretText, clearAfter: 0))
+        let saved = await withCheckedContinuation { continuation in
+            manager.captureCurrentClipboard { continuation.resume(returning: $0) }
+        }
+        XCTAssertFalse(saved)
+        // Another copy of the app (a local build) that polls the same clipboard.
+        copy([.string: Data("not a real password".utf8)],
+             marked: [ClipboardManager.concealedType, ClipboardManager.ownSecretType])
+        await poll(expecting: 0)
+        XCTAssertTrue(captured.isEmpty)
+    }
+
     // MARK: - Excluded apps
 
     private func settingsContext(excluding bundleIDs: [String]) throws -> ModelContext {
